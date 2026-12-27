@@ -1540,6 +1540,7 @@ namespace confighttp {
         {"type", network.type},
         {"ip", network.ip},
         {"gateway", network.gateway},
+        {"mbps", network.mbps},
         {"virtual", network.is_virtual},
       });
     }

@@ -599,7 +599,9 @@
       "wifi_power_bad": "Wi-Fi power saving slows streaming down",
       "conflicts": "No other streaming app in the way",
       "conflicts_bad": "Apollo or Sunshine is using the same ports"
-    }
+    },
+    "speed": "{mbps} Mbps",
+    "slow_wifi": "Slow link, streaming may stutter. If you can, set the hotspot to 5 GHz and stay close."
   },
   "connect": {
     "title": "Connect a device",

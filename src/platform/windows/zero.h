@@ -23,6 +23,7 @@ namespace platf::zero {
     std::string type;  ///< "wifi", "ethernet", "usb" or "other"
     std::string ip;  ///< IPv4 address of this PC on that network
     std::string gateway;  ///< Router or hotspot address, empty if there is none
+    int mbps;  ///< Current link speed, 0 if unknown
     bool is_virtual;  ///< VPN, Hyper-V, WSL and similar adapters
   };
 

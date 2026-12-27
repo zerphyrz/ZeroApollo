@@ -8,6 +8,7 @@
 #include <Windows.h>
 
 // standard includes
+#include <algorithm>
 #include <cmath>
 #include <thread>
 
@@ -203,8 +204,8 @@ namespace platf {
       client_t client {vigem_alloc()};
       VIGEM_ERROR status = vigem_connect(client.get());
       if (!VIGEM_SUCCESS(status)) {
-        // Log a special fatal message for this case to show the error in the web UI
-        BOOST_LOG(fatal) << "ViGEmBus is not installed or running. You must install ViGEmBus for gamepad support!"sv;
+        // The driver can still be starting. Every new gamepad tries again and the home page shows the current state.
+        BOOST_LOG(error) << "The controller driver (ViGEmBus) is not running"sv;
       } else {
         vigem_disconnect(client.get());
       }
@@ -263,7 +264,21 @@ namespace platf {
       }
 
       auto status = vigem_target_add(client.get(), gamepad.gp.get());
+      if (!VIGEM_SUCCESS(status) && std::ranges::none_of(gamepads, [&gamepad](const auto &other) {
+            return &other != &gamepad && other.gp;
+          })) {
+        // The connection breaks when the driver restarts, e.g. after a repair or an update
+        BOOST_LOG(info) << "Reconnecting to the controller driver"sv;
+        vigem_disconnect(client.get());
+        client.reset(vigem_alloc());
+        status = vigem_connect(client.get());
+        if (VIGEM_SUCCESS(status)) {
+          status = vigem_target_add(client.get(), gamepad.gp.get());
+        }
+      }
       if (!VIGEM_SUCCESS(status)) {
+        // Start over on the next try
+        gamepad.gp.reset();
         BOOST_LOG(error) << "Couldn't add Gamepad to ViGEm connection ["sv << util::hex(status).to_string_view() << ']';
 
         return -1;

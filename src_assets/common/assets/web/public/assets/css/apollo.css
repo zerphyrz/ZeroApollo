@@ -69,6 +69,7 @@ html[data-bs-theme=dark] {
     .z-rows .fas { color: var(--z-muted); }
     .z-rows .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .z-address { font-family: Consolas, ui-monospace, monospace; font-size: 1.05rem; color: #fff; user-select: all; }
+    .z-slow { color: var(--z-warn); }
     .z-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #565c66; }
     .z-dot.ok { background: var(--z-ok); }
     .z-dot.warn { background: var(--z-warn); }

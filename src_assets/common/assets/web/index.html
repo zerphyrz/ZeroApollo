@@ -36,7 +36,8 @@
                 <i class="fas fa-fw" :class="networkIcon(network)" aria-hidden="true"></i>
                 <div class="grow">
                   <div class="z-address">{{ network.ip }}</div>
-                  <div class="z-muted">{{ network.name }}<template v-if="network.gateway">, {{ $t('home.network_via', { gateway: network.gateway }) }}</template><template v-if="network.virtual">, {{ $t('home.virtual') }}</template></div>
+                  <div class="z-muted">{{ network.name }}<template v-if="network.gateway">, {{ $t('home.network_via', { gateway: network.gateway }) }}</template><template v-if="network.mbps">, {{ $t('home.speed', { mbps: network.mbps }) }}</template><template v-if="network.virtual">, {{ $t('home.virtual') }}</template></div>
+                  <div class="z-slow" v-if="isSlow(network)">{{ $t('home.slow_wifi') }}</div>
                 </div>
               </li>
             </ul>
@@ -152,6 +153,10 @@
     },
     methods: {
       networkIcon,
+      isSlow(network) {
+        // 2.4 GHz Wi-Fi tops out around 150 to 300 Mbps on paper and at a fraction of that in practice
+        return network.type === 'wifi' && network.mbps > 0 && network.mbps < 200
+      },
       async poll() {
         try {
           if (this.windows) this.live = await getJson('./api/status')

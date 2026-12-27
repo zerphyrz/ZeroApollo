@@ -1,8 +1,8 @@
 """Plays the part of Artemis: pairs with a code and passphrase, lists the apps and launches the desktop.
 
-Usage: tablet.py <address> <http port> <code> <passphrase>. Prints a line of JSON.
+Usage: tablet.py <address> <http port> <code> <passphrase> [tablet-stream.exe]. Prints a line of JSON.
 """
-import datetime, hashlib, http.client, json, os, re, ssl, sys, tempfile
+import datetime, hashlib, http.client, json, os, re, ssl, subprocess, sys, tempfile
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -76,9 +76,18 @@ info = request("serverinfo", https=True)
 apps = request("applist", https=True)
 titles = re.findall("<AppTitle>(.*?)</AppTitle>", apps)
 desktop = re.search(r"<App>(?:(?!</App>).)*?<AppTitle>Desktop</AppTitle>.*?</App>", apps, re.S)
+input_key = os.urandom(16).hex()
 launch = request("launch", https=True, appid=value(desktop.group(0), "ID"), mode="1280x720x60", sops=0,
-                 rikey=os.urandom(16).hex(), rikeyid=1, localAudioPlayMode=0, surroundAudioInfo=196610, gcmap=1
+                 rikey=input_key, rikeyid=1, corever=1, localAudioPlayMode=0, surroundAudioInfo=196610, gcmap=1
                  ) if desktop else "no desktop app"
+launched = "<gamesession>1</gamesession>" in launch and 'status_code="200"' in launch
+
+stream = None
+if launched and len(sys.argv) > 5:
+    client = subprocess.run([sys.argv[5], address, value(info, "appversion"), value(info, "GfeVersion"),
+                             value(launch, "sessionUrl0"), value(info, "ServerCodecModeSupport"), input_key, "1"],
+                            stdout=subprocess.PIPE, text=True, timeout=120)
+    stream = json.loads(client.stdout) if client.stdout else {"exit_code": client.returncode}
 request("cancel", https=True)
 
 print(json.dumps({
@@ -86,6 +95,7 @@ print(json.dumps({
     "paired": paired and value(info, "PairStatus") == "1",
     "permissions": int(value(info, "Permission")),
     "apps": titles,
-    "launched": "<gamesession>1</gamesession>" in launch and 'status_code="200"' in launch,
+    "launched": launched,
+    "stream": stream,
     "launch": launch,
 }))

@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -208,6 +209,9 @@ namespace platf::zero {
         network.adapter = to_utf8(description);
         network.ip = sockaddr_to_ip(address->Address);
         network.gateway = adapter->FirstGatewayAddress ? sockaddr_to_ip(adapter->FirstGatewayAddress->Address) : ""s;
+        if (auto speed = std::min(adapter->TransmitLinkSpeed, adapter->ReceiveLinkSpeed); speed != std::numeric_limits<ULONG64>::max()) {
+          network.mbps = static_cast<int>(speed / 1'000'000);
+        }
         network.is_virtual = looks_virtual(*adapter, description);
         if (adapter->IfType == IF_TYPE_IEEE80211) {
           network.type = "wifi";

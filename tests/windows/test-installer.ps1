@@ -6,7 +6,8 @@
 #>
 param(
     [Parameter(Mandatory)] [string]$Installer,
-    [Parameter(Mandatory)] [string]$Results
+    [Parameter(Mandatory)] [string]$Results,
+    [Parameter(Mandatory)] [string]$TabletStream
 )
 
 $ErrorActionPreference = 'Stop'
@@ -115,13 +116,19 @@ Check 'setup needs a login' { (Curl @('-H', 'Content-Type: application/json', '-
 
 $otp = Post '/api/otp' @{ passphrase = 'abcd1234'; deviceName = 'Tablet' }
 Check 'pairing code uses the network address' { ($otp | ConvertFrom-Json).ip -eq $ip }
-$tablet = & python "$PSScriptRoot\tablet.py" $ip 47989 ($otp | ConvertFrom-Json).otp abcd1234
+$tablet = & python "$PSScriptRoot\tablet.py" $ip 47989 ($otp | ConvertFrom-Json).otp abcd1234 $TabletStream
 Write-Host $tablet
 $tablet = $tablet | ConvertFrom-Json
 Check 'a tablet pairs with the code' { $tablet.code_accepted -and $tablet.paired }
 Check 'the tablet may use controllers' { $tablet.permissions -band 0x100 }
 Check 'the tablet sees the apps' { $tablet.apps -contains 'Desktop' }
 Check 'the tablet can start the desktop' { $tablet.launched }
+$stream = $tablet.stream
+Check 'the desktop streams to the tablet' { $stream.connected -and $stream.frames -gt 100 }
+Check "a PlayStation controller on the tablet works in a game without Steam" { $stream.slot -ge 0 -and $stream.presses -gt 0 }
+Check 'no button press is lost' { $stream.presses -gt 0 -and $stream.missed_presses -eq 0 }
+Check 'buttons arrive within a frame (16 ms)' { $stream.delay_median_ms -ge 0 -and $stream.delay_median_ms -lt 16 }
+Check 'games can rumble the controller' { $stream.rumble }
 Check 'the tablet is listed' { (Curl @('-b', $Cookies, 'https://localhost:47990/api/clients/list')) -match 'Tablet' }
 $info = Curl @("http://${ip}:47989/serverinfo?uniqueid=0123456789ABCDEF")
 Write-Host $info
