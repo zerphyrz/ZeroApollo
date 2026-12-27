@@ -115,6 +115,14 @@ Check 'setup needs a login' { (Curl @('-H', 'Content-Type: application/json', '-
 
 $otp = Post '/api/otp' @{ passphrase = 'abcd1234'; deviceName = 'Tablet' }
 Check 'pairing code uses the network address' { ($otp | ConvertFrom-Json).ip -eq $ip }
+$tablet = & python "$PSScriptRoot\tablet.py" $ip 47989 ($otp | ConvertFrom-Json).otp abcd1234
+Write-Host $tablet
+$tablet = $tablet | ConvertFrom-Json
+Check 'a tablet pairs with the code' { $tablet.code_accepted -and $tablet.paired }
+Check 'the tablet may use controllers' { $tablet.permissions -band 0x100 }
+Check 'the tablet sees the apps' { $tablet.apps -contains 'Desktop' }
+Check 'the tablet can start the desktop' { $tablet.launched }
+Check 'the tablet is listed' { (Curl @('-b', $Cookies, 'https://localhost:47990/api/clients/list')) -match 'Tablet' }
 $info = Curl @("http://${ip}:47989/serverinfo?uniqueid=0123456789ABCDEF")
 Write-Host $info
 Check 'answers a tablet on the network address' { $info -match '<state>' }
@@ -131,6 +139,7 @@ Check 'announced again after joining a network' {
 }
 Remove-NetIPAddress -IPAddress 192.168.43.77 -Confirm:$false -ErrorAction SilentlyContinue
 
+# Automatic sign-in is off, so this shows the login page
 Screenshot 'window-later.png'
 Copy-Item "$Root\config\sunshine.log" (Join-Path $Results 'host.log') -ErrorAction SilentlyContinue
 
