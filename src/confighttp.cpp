@@ -364,7 +364,6 @@ namespace confighttp {
     headers.emplace("Content-Type", "text/html; charset=utf-8");
     headers.emplace("X-Frame-Options", "DENY");
     headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
-    headers.emplace("Access-Control-Allow-Origin", "https://images.igdb.com/");
     response->write(content, headers);
   }
 
@@ -1106,7 +1105,7 @@ namespace confighttp {
    * @param response The HTTP response object.
    * @param request The HTTP request object.
    *
-   * @api_examples{/api/covers/upload| POST| {"key":"igdb_1234","url":"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/abc123.png"}}
+   * @api_examples{/api/covers/upload| POST| {"key":"my_game","data":"<base64 encoded PNG>"}}
    */
   void uploadCover(resp_https_t response, req_https_t request) {
     if (!validateContentType(response, request, "application/json") || !authenticate(response, request)) {
@@ -1124,24 +1123,12 @@ namespace confighttp {
         bad_request(response, request, "Cover key is required");
         return;
       }
-      std::string url = input_tree.value("url", "");
       const std::string coverdir = platf::appdata().string() + "/covers/";
       file_handler::make_directory(coverdir);
       std::string path = coverdir + http::url_escape(key) + ".png";
-      if (!url.empty()) {
-        if (http::url_get_host(url) != "images.igdb.com") {
-          bad_request(response, request, "Only images.igdb.com is allowed");
-          return;
-        }
-        if (!http::download_file(url, path)) {
-          bad_request(response, request, "Failed to download cover");
-          return;
-        }
-      } else {
-        auto data = SimpleWeb::Crypto::Base64::decode(input_tree.value("data", ""));
-        std::ofstream imgfile(path);
-        imgfile.write(data.data(), static_cast<int>(data.size()));
-      }
+      auto data = SimpleWeb::Crypto::Base64::decode(input_tree.value("data", ""));
+      std::ofstream imgfile(path, std::ios::binary);
+      imgfile.write(data.data(), static_cast<int>(data.size()));
       output_tree["status"] = true;
       output_tree["path"] = path;
       send_response(response, output_tree);

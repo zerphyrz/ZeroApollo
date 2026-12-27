@@ -1,111 +1,77 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="auto">
+<html lang="en" data-bs-theme="dark">
 
 <head>
   <%- header %>
 </head>
 
 <body id="app" v-cloak>
-  <main role="main" style="max-width: 1200px; margin: 1em auto">
-    <div class="d-flex gap-4">
-      <div class="card p-2">
-        <header>
-          <h1 class="mb-0">
-            <img src="./images/logo-apollo-45.png" height="45" alt="">
-            {{ $t('welcome.greeting') }}
-          </h1>
-        </header>
-        <p class="my-2 align-self-start">{{ $t('welcome.create_creds') }}</p>
-        <div class="alert alert-warning">
-          {{ $t('welcome.create_creds_alert') }}
-        </div>
-        <form @submit.prevent="save">
-          <div class="mb-2">
-            <label for="usernameInput" class="form-label">{{ $t('_common.username') }}</label>
-            <input type="text" class="form-control" id="usernameInput" autocomplete="username"
-              v-model="passwordData.newUsername" />
-          </div>
-          <div class="mb-2">
-            <label for="passwordInput" class="form-label">{{ $t('_common.password') }}</label>
-            <input type="password" class="form-control" id="passwordInput" autocomplete="new-password"
-              v-model="passwordData.newPassword" required />
-          </div>
-          <div class="mb-2">
-            <label for="confirmPasswordInput" class="form-label">{{ $t('welcome.confirm_password') }}</label>
-            <input type="password" class="form-control" id="confirmPasswordInput" autocomplete="new-password"
-              v-model="passwordData.confirmNewPassword" required />
-          </div>
-          <button type="submit" class="btn btn-primary w-100 mb-2" v-bind:disabled="loading">
-            {{ $t('welcome.login') }}
-          </button>
-          <div class="alert alert-danger" v-if="error"><b>{{ $t('_common.error') }}</b> {{error}}</div>
-          <div class="alert alert-success" v-if="success">
-            <b>{{ $t('_common.success') }}</b> {{ $t('welcome.welcome_success') }}
-          </div>
-        </form>
+  <main class="z-gate">
+    <form class="z-panel" @submit.prevent="save">
+      <img src="/images/logo-apollo-45.png" width="56" height="56" alt="">
+      <h1>{{ $t('welcome.greeting') }}</h1>
+      <p class="z-muted">{{ $t('welcome.create_creds') }}</p>
+      <div class="mb-3">
+        <label for="usernameInput" class="form-label">{{ $t('_common.username') }}</label>
+        <input type="text" class="form-control" id="usernameInput" autocomplete="username" v-model="username" required />
       </div>
-      <div>
-        <Resource-Card></Resource-Card>
+      <div class="mb-3">
+        <label for="passwordInput" class="form-label">{{ $t('_common.password') }}</label>
+        <input type="password" class="form-control" id="passwordInput" autocomplete="new-password" v-model="password" required autofocus />
       </div>
-    </div>
+      <div class="mb-3">
+        <label for="confirmPasswordInput" class="form-label">{{ $t('welcome.confirm_password') }}</label>
+        <input type="password" class="form-control" id="confirmPasswordInput" autocomplete="new-password" v-model="confirmation" required />
+      </div>
+      <div class="mb-3 form-check">
+        <input type="checkbox" class="form-check-input" id="savePassword" v-model="savePassword" />
+        <label for="savePassword" class="form-check-label">{{ $t('login.save_password') }}</label>
+      </div>
+      <p class="z-muted small">{{ $t('welcome.create_creds_alert') }}</p>
+      <button type="submit" class="btn btn-primary w-100" :disabled="loading">{{ $t('welcome.login') }}</button>
+      <div class="alert alert-danger mt-3 mb-0" role="alert" v-if="error">{{ error }}</div>
+    </form>
   </main>
 </body>
 
 <script type="module">
-  import { createApp } from "vue"
-  import ResourceCard from './ResourceCard.vue'
+  import { createApp } from 'vue'
   import { initApp } from './init'
+  import { postJson } from './api'
 
-  let app = createApp({
-    components: {
-      ResourceCard
-    },
+  const app = createApp({
     data() {
-      return {
-        error: null,
-        success: false,
-        loading: false,
-        passwordData: {
-          newUsername: "apollo",
-          newPassword: "",
-          confirmNewPassword: "",
-        },
-      };
+      return { username: 'zeroapollo', password: '', confirmation: '', savePassword: false, error: null, loading: false }
     },
     methods: {
-      save() {
-        if (this.passwordData.newPassword !== this.passwordData.confirmNewPassword) {
-          this.error = "Password mismatch";
-          return;
-        };
-        this.error = null;
-        this.loading = true;
-        fetch("./api/password", {
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          method: 'POST',
-          body: JSON.stringify(this.passwordData),
-        }).then((r) => {
-          this.loading = false;
-          if (r.status === 200) {
-            r.json().then((rj) => {
-              this.success = rj.status;
-              if (this.success === true) {
-                setTimeout(() => {
-                  document.location.reload();
-                }, 5000);
-              } else {
-                this.error = rj.error;
-              }
-            });
-          } else {
-            this.error = "Internal Server Error";
-          }
-        });
-      },
-    },
-  });
+      async save() {
+        this.error = null
+        if (this.password !== this.confirmation) {
+          this.error = this.$t('welcome.mismatch')
+          return
+        }
+        this.loading = true
+        try {
+          const { username, password } = this
+          const result = await postJson('./api/password', {
+            newUsername: username, newPassword: password, confirmNewPassword: password
+          })
+          if (!result.status) throw new Error(result.error)
+          if (this.savePassword) localStorage.setItem('login', JSON.stringify({ username, password }))
+          await fetch('./api/login', {
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+            body: JSON.stringify({ username, password })
+          })
+          // Shows the login page if signing in failed
+          location.href = './'
+        } catch (e) {
+          this.error = e.message
+          this.loading = false
+        }
+      }
+    }
+  })
 
-  initApp(app);
+  initApp(app)
 </script>

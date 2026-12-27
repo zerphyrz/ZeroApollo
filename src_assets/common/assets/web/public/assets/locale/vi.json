@@ -211,7 +211,6 @@
     "file_state_desc": "Tệp chứa trạng thái hiện tại của Sunshine",
     "gamepad": "Loại bộ điều khiển trò chơi mô phỏng",
     "gamepad_auto": "Tùy chọn chọn tự động",
-    "gamepad_desc": "Chọn loại gamepad muốn mô phỏng trên máy chủ.",
     "gamepad_ds4": "DS4 (PlayStation 4)",
     "gamepad_ds4_manual": "Các tùy chọn lựa chọn cho DS4",
     "gamepad_ds5": "DS5 (PS5)",
@@ -271,8 +270,6 @@
     "mouse_desc": "Cho phép khách truy cập điều khiển hệ thống chủ bằng chuột.",
     "native_pen_touch": "Hỗ trợ bút cảm ứng và chạm gốc",
     "native_pen_touch_desc": "Khi được bật, Sunshine sẽ truyền các sự kiện bút/chạm gốc từ các ứng dụng Moonlight. Tính năng này có thể hữu ích để tắt cho các ứng dụng cũ không hỗ trợ bút/chạm gốc.",
-    "notify_pre_releases": "Thông báo trước khi phát hành",
-    "notify_pre_releases_desc": "Có muốn nhận thông báo về các phiên bản thử nghiệm mới của Sunshine không?",
     "nvenc_h264_cavlc": "Ưu tiên CAVLC hơn CABAC trong H.264",
     "nvenc_h264_cavlc_desc": "Hình thức đơn giản hơn của mã hóa entropy. CAVLC cần khoảng 10% băng thông bit cao hơn để đạt được chất lượng tương đương. Chỉ áp dụng cho các thiết bị giải mã rất cũ.",
     "nvenc_latency_over_power": "Ưu tiên độ trễ mã hóa thấp hơn so với tiết kiệm năng lượng.",
@@ -377,27 +374,13 @@
     "wan_encryption_mode_desc": "Điều này xác định thời điểm mã hóa sẽ được sử dụng khi truyền phát qua Internet. Mã hóa có thể làm giảm hiệu suất truyền phát, đặc biệt là trên các máy chủ và thiết bị khách có cấu hình yếu."
   },
   "index": {
-    "description": "Sunshine là một nền tảng phát trực tiếp game tự chủ cho Moonlight.",
-    "download": "Tải xuống",
-    "installed_version_not_stable": "Bạn đang sử dụng phiên bản thử nghiệm của Sunshine. Bạn có thể gặp phải lỗi hoặc các vấn đề khác. Vui lòng báo cáo bất kỳ vấn đề nào bạn gặp phải. Cảm ơn bạn đã giúp Sunshine trở thành phần mềm tốt hơn!",
-    "loading_latest": "Đang tải phiên bản mới nhất...",
-    "new_pre_release": "Phiên bản thử nghiệm mới đã có sẵn!",
-    "new_stable": "Phiên bản ổn định mới đã có sẵn!",
-    "startup_errors": "<b>Lưu ý!</b> Sunshine đã phát hiện các lỗi sau đây trong quá trình khởi động. Chúng tôi <b>KHUYẾN NGHỊ MẠNH MẼ bạn</b> khắc phục các lỗi này trước khi bắt đầu phát trực tuyến.",
-    "version_dirty": "Cảm ơn bạn đã giúp Sunshine trở thành phần mềm tốt hơn!",
-    "version_latest": "Bạn đang sử dụng phiên bản mới nhất của Sunshine.",
-    "welcome": "Chào nắng!"
+    "startup_errors": "<b>Lưu ý!</b> Sunshine đã phát hiện các lỗi sau đây trong quá trình khởi động. Chúng tôi <b>KHUYẾN NGHỊ MẠNH MẼ bạn</b> khắc phục các lỗi này trước khi bắt đầu phát trực tuyến."
   },
   "navbar": {
     "applications": "Ứng dụng",
     "configuration": "Cấu hình",
     "home": "Trang chủ",
     "password": "Thay đổi mật khẩu",
-    "pin": "Mã PIN",
-    "theme_auto": "Tự động",
-    "theme_dark": "Tối",
-    "theme_light": "Ánh sáng",
-    "toggle_theme": "Chủ đề",
     "troubleshoot": "Khắc phục sự cố"
   },
   "password": {
@@ -408,24 +391,7 @@
     "password_change": "Thay đổi mật khẩu",
     "success_msg": "Mật khẩu đã được thay đổi thành công! Trang này sẽ được tải lại trong giây lát, trình duyệt của bạn sẽ yêu cầu bạn nhập thông tin đăng nhập mới."
   },
-  "pin": {
-    "device_name": "Tên thiết bị",
-    "pair_failure": "Kết nối không thành công: Vui lòng kiểm tra xem mã PIN đã được nhập chính xác chưa.",
-    "pair_success": "Thành công! Vui lòng kiểm tra Moonlight để tiếp tục.",
-    "pin_pairing": "Kết nối PIN",
-    "send": "Gửi",
-    "warning_msg": "Đảm bảo bạn có quyền truy cập vào máy tính mà bạn đang kết nối. Phần mềm này có thể cho phép kiểm soát hoàn toàn máy tính của bạn, vì vậy hãy cẩn thận!"
-  },
-  "resource_card": {
-    "github_discussions": "Thảo luận trên GitHub",
-    "legal": "Pháp lý",
-    "legal_desc": "Bằng cách tiếp tục sử dụng phần mềm này, bạn đồng ý với các điều khoản và điều kiện được quy định trong các tài liệu sau đây.",
-    "license": "Giấy phép",
-    "lizardbyte_website": "Trang web LizardByte",
-    "resources": "Tài nguyên",
-    "resources_desc": "Tài nguyên cho Ánh nắng!",
-    "third_party_notice": "Thông báo từ bên thứ ba"
-  },
+  "pin": {},
   "troubleshooting": {
     "dd_reset": "Đặt lại cài đặt thiết bị hiển thị cố định",
     "dd_reset_desc": "Nếu Sunshine gặp sự cố khi cố gắng khôi phục cài đặt thiết bị hiển thị đã thay đổi, bạn có thể đặt lại cài đặt và tiếp tục khôi phục trạng thái hiển thị thủ công.",
@@ -453,9 +419,6 @@
   },
   "welcome": {
     "confirm_password": "Xác nhận mật khẩu",
-    "create_creds": "Trước khi bắt đầu, chúng tôi cần bạn tạo một tên người dùng và mật khẩu mới để truy cập vào giao diện người dùng web (Web UI).",
-    "create_creds_alert": "Các thông tin đăng nhập sau đây là cần thiết để truy cập giao diện người dùng web của Sunshine. Hãy giữ chúng an toàn, vì bạn sẽ không bao giờ thấy chúng nữa!",
-    "greeting": "Chào mừng đến với Sunshine!",
     "login": "Đăng nhập",
     "welcome_success": "Trang này sẽ được tải lại trong giây lát, trình duyệt của bạn sẽ yêu cầu bạn nhập lại thông tin đăng nhập."
   }

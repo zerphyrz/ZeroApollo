@@ -90,7 +90,7 @@ onMounted(() => {
     <!-- Apollo Name -->
     <div class="mb-3">
       <label for="sunshine_name" class="form-label">{{ $t('config.sunshine_name') }}</label>
-      <input type="text" class="form-control" id="sunshine_name" placeholder="Apollo"
+      <input type="text" class="form-control" id="sunshine_name" placeholder="ZeroApollo"
              v-model="config.sunshine_name" />
       <div class="form-text">{{ $t('config.sunshine_name_desc') }}</div>
     </div>
@@ -221,12 +221,12 @@ onMounted(() => {
               default="true"
     ></Checkbox>
 
-    <!-- Notify Pre-Releases -->
-    <Checkbox class="mb-3"
-              id="notify_pre_releases"
+    <!-- Keep the PC awake while plugged in -->
+    <Checkbox v-if="platform === 'windows'" class="mb-3"
+              id="keep_awake"
               locale-prefix="config"
-              v-model="config.notify_pre_releases"
-              default="false"
+              v-model="config.keep_awake"
+              default="true"
     ></Checkbox>
 
     <!-- Enable system tray -->

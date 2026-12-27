@@ -211,7 +211,6 @@
     "file_state_desc": "A fájl, ahol a Sunshine aktuális állapota tárolódik",
     "gamepad": "Emulált gamepad típus",
     "gamepad_auto": "Automatikus kiválasztási lehetőségek",
-    "gamepad_desc": "Válassza ki, hogy milyen típusú gamepadot szeretne emulálni a gazdán.",
     "gamepad_ds4": "DS4 (PS4)",
     "gamepad_ds4_manual": "DS4 kiválasztási lehetőségek",
     "gamepad_ds5": "DS5 (PS5)",
@@ -271,8 +270,6 @@
     "mouse_desc": "Lehetővé teszi a vendégek számára, hogy az egérrel irányítsák a gazdarendszert.",
     "native_pen_touch": "Natív toll/érintés támogatás",
     "native_pen_touch_desc": "Ha engedélyezve van, a Sunshine átadja a Moonlight-ügyfelek natív toll/érintés eseményeit. Ezt hasznos lehet letiltani a régebbi, natív toll/érintés támogatással nem rendelkező alkalmazások esetében.",
-    "notify_pre_releases": "Kiadás előtti értesítések",
-    "notify_pre_releases_desc": "Akar-e értesítést kapni a Sunshine új, kiadás előtti verzióiról?",
     "nvenc_h264_cavlc": "A CAVLC előnyben részesítése a CABAC-kal szemben a H.264-ben",
     "nvenc_h264_cavlc_desc": "Az entrópia kódolás egyszerűbb formája. A CAVLC-nek körülbelül 10%-kal több bitrátára van szüksége ugyanahhoz a minőséghez. Csak nagyon régi dekódoló eszközök esetében releváns.",
     "nvenc_latency_over_power": "Az alacsonyabb kódolási késleltetés előnyben részesítése az energiatakarékossággal szemben",
@@ -377,27 +374,13 @@
     "wan_encryption_mode_desc": "Ez határozza meg, hogy az interneten keresztüli streaming során mikor kerül sor titkosításra. A titkosítás csökkentheti a streaming teljesítményét, különösen a kisebb teljesítményű hosztokon és klienseken."
   },
   "index": {
-    "description": "A Sunshine a Moonlight saját szervezésű játékstream hostja.",
-    "download": "Letöltés",
-    "installed_version_not_stable": "Ön a Sunshine kiadás előtti verzióját futtatja. Előfordulhatnak hibák vagy egyéb problémák. Kérjük, jelentse a felmerülő problémákat. Köszönjük, hogy segít a Sunshine jobbá tételében!",
-    "loading_latest": "Legújabb kiadás betöltése...",
-    "new_pre_release": "Elérhető egy új előzetes verzió!",
-    "new_stable": "Elérhető egy új stabil verzió!",
-    "startup_errors": "<b>Figyelem!</b> A Sunshine ezeket a hibákat észlelte az indítás során. <b>KIFEJEZETTEN AJÁNLJUK</b> ezek kijavítását a streamelés előtt.",
-    "version_dirty": "Köszönjük, hogy segítesz a Sunshine jobb szoftverré tételében!",
-    "version_latest": "A Sunshine legújabb verzióját futtatod",
-    "welcome": "Helló, Sunshine!"
+    "startup_errors": "<b>Figyelem!</b> A Sunshine ezeket a hibákat észlelte az indítás során. <b>KIFEJEZETTEN AJÁNLJUK</b> ezek kijavítását a streamelés előtt."
   },
   "navbar": {
     "applications": "Alkalmazások",
     "configuration": "Konfiguráció",
     "home": "Home",
     "password": "Jelszó módosítása",
-    "pin": "PIN",
-    "theme_auto": "Auto",
-    "theme_dark": "Sötét",
-    "theme_light": "Világos",
-    "toggle_theme": "Téma",
     "troubleshoot": "Hibaelhárítás"
   },
   "password": {
@@ -408,24 +391,7 @@
     "password_change": "Jelszó módosítása",
     "success_msg": "A jelszó módosítása sikeresen megtörtént! Ez az oldal hamarosan újratöltődik, a böngésző kérni fogja az új hitelesítő adatokat."
   },
-  "pin": {
-    "device_name": "Eszköz neve",
-    "pair_failure": "A párosítás sikertelen: Ellenőrizze, hogy a PIN kód helyesen lett-e beírva",
-    "pair_success": "Siker! Kérjük, ellenőrizze a Holdfényt a folytatáshoz",
-    "pin_pairing": "PIN párosítás",
-    "send": "Küldés",
-    "warning_msg": "Győződjön meg róla, hogy hozzáférése van a párosított ügyfélhez. Ez a szoftver teljes irányítást adhat a számítógépének, ezért legyen óvatos!"
-  },
-  "resource_card": {
-    "github_discussions": "GitHub Discussions",
-    "legal": "Jogi",
-    "legal_desc": "A szoftver további használatával Ön elfogadja a következő dokumentumokban foglalt feltételeket.",
-    "license": "Licenc",
-    "lizardbyte_website": "LizardByte honlapja",
-    "resources": "Források",
-    "resources_desc": "Források a Sunshine-hoz!",
-    "third_party_notice": "Harmadik fél közleménye"
-  },
+  "pin": {},
   "troubleshooting": {
     "dd_reset": "Tartós kijelzőkészülék beállításainak visszaállítása",
     "dd_reset_desc": "Ha a Sunshine elakad a módosított kijelzőeszköz-beállítások visszaállítása során, akkor visszaállíthatja a beállításokat, és manuálisan folytathatja a kijelző állapotának visszaállítását.",
@@ -453,9 +419,6 @@
   },
   "welcome": {
     "confirm_password": "Jelszó megerősítése",
-    "create_creds": "Mielőtt elkezdené, új felhasználónevet és jelszót kell létrehoznia a webes felhasználói felülethez való hozzáféréshez.",
-    "create_creds_alert": "A Sunshine webes felhasználói felületének eléréséhez az alábbi hitelesítő adatokra van szükség. Tartsa őket biztonságban, mivel soha többé nem fogja látni őket!",
-    "greeting": "Üdvözlünk a Sunshine-ban!",
     "login": "Bejelentkezés",
     "welcome_success": "Ez az oldal hamarosan újratöltődik, és a böngésző kérni fogja az új hitelesítő adatokat."
   }

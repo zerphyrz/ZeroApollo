@@ -1,75 +1,97 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="auto">
+<html lang="en" data-bs-theme="dark">
 
 <head>
   <%- header %>
 
   <script type="text/javascript" src="/assets/js/qrcode.min.js"></script>
-  <style scoped type="text/css">
-    .content-container {
-      padding-top: 2em;
-    }
-
-    .pin-tab-bar {
-      margin-bottom: 2em !important;
-    }
+  <style>
+    .connect { display: grid; grid-template-columns: 1fr 264px; gap: 32px; }
+    .connect ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+    .connect .address { max-width: 320px; }
+    .qr { background: #fff; border-radius: 8px; padding: 14px; width: 264px; height: 264px; }
+    .qr img, .qr canvas { width: 100%; height: 100%; }
+    .qr.empty { background: transparent; border: 1px dashed #353a42; display: grid; place-items: center; }
+    .manual { display: flex; gap: 28px; margin-top: 10px; }
+    .manual b { display: block; font: 600 1.5rem Consolas, ui-monospace, monospace; color: #fff; letter-spacing: .06em; user-select: all; }
+    .pin-form { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pin-form .form-control { width: 200px; }
+    .permissions { flex-wrap: wrap; gap: 24px; padding: 12px 8px; }
+    @media (max-width: 760px) { .connect { grid-template-columns: 1fr; } }
   </style>
 </head>
 
 <body id="app" v-cloak>
   <Navbar></Navbar>
-  <div id="content" class="container content-container d-flex flex-column align-items-center">
-    <ul class="nav nav-pills pin-tab-bar justify-content-center">
-      <li class="nav-item">
-        <a class="nav-link" :class="{active: currentTab !== '#PIN'}" href="#OTP" @click.prevent="switchTab('OTP')">{{ $t('pin.otp_pairing') }}</a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link" :class="{active: currentTab === '#PIN'}" href="#PIN" @click.prevent="switchTab('PIN')">{{ $t('pin.pin_pairing') }}</a>
-      </li>
-    </ul>
-    <form v-if="currentTab === '#PIN'" class="form d-flex flex-column align-items-center" id="form" @submit.prevent="registerDevice">
-      <div class="card flex-column d-flex p-4 mb-4">
-        <input type="text" pattern="\d*" :placeholder="`${$t('navbar.pin')}`" autofocus id="pin-input" class="form-control mt-2" required />
-        <input type="text" :placeholder="`${$t('pin.device_name')}`" id="name-input" class="form-control my-4" />
-        <button class="btn btn-primary">{{ $t('pin.send') }}</button>
-      </div>
-      <div id="status"></div>
-    </form>
-    <form v-else class="form d-flex flex-column align-items-center" @submit.prevent="requestOTP">
-      <div class="card flex-column d-flex p-4 mb-4">
-        <div v-show="editingHost || (otp && hostAddr)" id="qrRef"></div>
-        <p v-if="editingHost || (otp && hostAddr)" class="text-center text-secondary"><a class="text-secondary" :href="deepLink">art://{{ hostAddr }}:{{ hostPort }}</a> <i class="fas fa-fw fa-pen-to-square" @click="editHost"></i></p>
-        <h1 class="mb-4 text-center">{{ otp && otp || '????' }}</h1>
-        <div v-if="editingHost" class="d-flex flex-column align-items-stretch">
-          <input type="text" placeholder="HOST" v-model="hostAddr" autofocus class="form-control mt-2" />
-          <input type="text" placeholder="PORT" v-model="hostPort" class="form-control my-4" />
-          <button class="btn btn-primary" :disabled="!this.canSaveHost" @click.prevent="saveHost">{{ $t('_common.save') }}</button>
-        </div>
-        <div v-else class="d-flex flex-column align-items-stretch">
-          <input type="text" pattern="[0-9a-zA-Z]{4,}" :placeholder="`${$t('pin.otp_passphrase')}`" v-model="passphrase" required autofocus class="form-control mt-2" />
-          <input type="text" :placeholder="`${$t('pin.device_name')}`" v-model="deviceName" class="form-control my-4" />
-          <button class="btn btn-primary">{{ $t('pin.generate_pin') }}</button>
-        </div>
-      </div>
-      <div v-if="otpMessage" class="alert" :class="['alert-' + otpStatus]">{{ otpMessage }}</div>
-      <div class="alert alert-info">{{ $t('pin.otp_msg') }}</div>
-    </form>
-    <div class="alert alert-warning">
-      <b>{{ $t('_common.warning') }}</b> {{ $t('pin.warning_msg') }}
+  <main id="content" class="container">
+    <h1 class="mb-4">{{ $t('connect.title') }}</h1>
+
+    <div class="alert alert-success" role="status" v-if="connectedName !== null">
+      {{ $t('connect.connected', { name: connectedName || $t('home.unnamed') }) }}
     </div>
+
+    <section class="z-panel connect">
+      <ol>
+        <li>
+          <h2>{{ $t('connect.step_network') }}</h2>
+          <p class="z-muted">{{ $t('connect.step_network_desc') }}</p>
+          <label class="form-label" for="address">{{ $t('connect.address') }}</label>
+          <select id="address" class="form-select address" v-model="hostAddr" v-if="networks.length">
+            <option v-for="network in networks" :key="network.ip" :value="network.ip">{{ network.ip }} ({{ network.name }})</option>
+          </select>
+          <p v-else class="z-muted mb-0">{{ $t('connect.no_address') }}</p>
+        </li>
+        <li>
+          <h2>{{ $t('connect.step_scan') }}</h2>
+          <p class="z-muted">{{ $t('connect.step_scan_desc') }}</p>
+          <button class="btn" :class="otp ? 'btn-secondary' : 'btn-primary'" :disabled="!hostAddr" @click="requestOTP">
+            {{ $t(otp || expired ? 'connect.new_code' : 'connect.show_code') }}
+          </button>
+          <a class="btn btn-primary ms-2" v-if="otp && !isLocalHost" :href="deepLink">{{ $t('connect.this_device') }}</a>
+          <p class="mt-2 mb-0" role="status" v-if="expired">{{ $t('connect.expired') }}</p>
+          <div class="alert alert-danger mt-3 mb-0" role="alert" v-if="otpError">{{ $t('connect.failed') }} {{ otpError }}</div>
+          <div class="mt-3" v-if="otp">
+            <span class="z-muted">{{ $t('connect.manual', { address: hostAddr }) }}</span>
+            <div class="manual">
+              <div>{{ $t('connect.code') }}<b>{{ otp }}</b></div>
+              <div>{{ $t('connect.passphrase') }}<b>{{ passphrase }}</b></div>
+            </div>
+          </div>
+        </li>
+      </ol>
+      <div>
+        <div class="qr" v-show="otp" ref="qr"></div>
+        <div class="qr empty" v-if="!otp" aria-hidden="true"><i class="fas fa-qrcode fa-4x z-muted"></i></div>
+        <p class="z-muted text-center mt-2 mb-0" v-if="otp">{{ $t('connect.expires', { time: timeLeft }) }}</p>
+      </div>
+    </section>
+
+    <section class="z-panel mt-3">
+      <h2>{{ $t('connect.pin_title') }}</h2>
+      <p class="z-muted">{{ $t('connect.pin_desc') }}</p>
+      <form class="pin-form" @submit.prevent="registerDevice">
+        <input type="text" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="off" id="pin-input" ref="pin" class="form-control"
+               v-model="pin" :placeholder="$t('connect.pin')" :aria-label="$t('connect.pin')" required />
+        <input type="text" id="name-input" class="form-control" v-model="deviceName"
+               :placeholder="$t('pin.device_name')" :aria-label="$t('pin.device_name')" />
+        <button class="btn btn-secondary">{{ $t('connect.pair') }}</button>
+      </form>
+      <div class="alert mt-3 mb-0" role="status" :class="pinOk ? 'alert-success' : 'alert-danger'" v-if="pinOk !== null">
+        {{ $t(pinOk ? 'connect.pin_ok' : 'connect.pin_bad') }}
+      </div>
+    </section>
+
     <!-- Manage Clients -->
-    <div class="card my-4 align-self-stretch">
+    <div class="card mt-3" id="devices">
       <div class="card-body">
         <div class="p-2">
           <div class="d-flex justify-content-end align-items-center">
-            <h2 id="unpair" class="me-auto">{{ $t('pin.device_management') }}</h2>
-            <button class="btn btn-danger" :disabled="unpairAllPressed" @click="unpairAll">
+            <h2 id="unpair" class="me-auto mb-0">{{ $t('pin.device_management') }}</h2>
+            <button class="btn btn-danger" :disabled="unpairAllPressed" @click="unpairAll" v-if="clients.length">
               {{ $t('pin.unpair_all') }}
             </button>
           </div>
-          <br />
-          <p class="mb-0">{{ $t('pin.device_management_desc') }}</p>
-          <p class="mb-0">{{ $t('pin.device_management_warning') }} <a href="https://github.com/ClassicOldSong/Apollo/wiki/Permission-System" target="_blank">{{ $t('_common.learn_more') }}</a></p>
+          <p class="z-muted mt-1 mb-0">{{ $t('pin.device_management_desc') }} {{ $t('pin.device_management_warning') }} <a href="https://github.com/ClassicOldSong/Apollo/wiki/Permission-System" target="_blank">{{ $t('_common.learn_more') }}</a></p>
           <div id="apply-alert" class="alert alert-success d-flex align-items-center mt-3" :style="{ 'display': (showApplyMessage ? 'flex !important': 'none !important') }">
             <div class="me-2"><b>{{ $t('_common.success') }}</b> {{ $t('pin.unpair_single_success') }}</div>
             <button class="btn btn-success ms-auto apply" @click="clickedApplyBanner">{{ $t('_common.dismiss') }}</button>
@@ -93,10 +115,10 @@
                 &nbsp;
                 <input v-model="client.editName" @keyup.enter="saveClient(client)" class="form-control flex-grow-1" type="text" :placeholder="$t('pin.device_name')">
               </div>
-              <div class="me-2 btn btn-success" @click="saveClient(client)"><i class="fas fa-check"></i></div>
-              <div class="me-2 btn btn-secondary" @click="cancelEdit(client)"><i class="fas fa-times"></i></div>
+              <button class="me-2 btn btn-success" title="Save" aria-label="Save" @click="saveClient(client)"><i class="fas fa-check"></i></button>
+              <button class="me-2 btn btn-secondary" title="Cancel" aria-label="Cancel" @click="cancelEdit(client)"><i class="fas fa-times"></i></button>
             </div>
-            <div class="align-items-top d-flex flex-row justify-content-center">
+            <div class="permissions d-flex align-items-start">
               <div v-for="group in permissionGroups" class="d-flex flex-column mx-2">
                 <div class="mx-2">{{ group.name }}:</div>
                 <button v-for="perm in group.permissions" class="my-1 btn btn-sm" :disabled="isSuppressed(client.editPerm, perm.name, perm.suppressed_by)" :class="(isSuppressed(client.editPerm, perm.name, perm.suppressed_by) || checkPermission(client.editPerm, perm.name)) ? 'btn-success' : 'btn-outline-secondary'" @click="togglePermission(client, perm.name)">
@@ -189,15 +211,11 @@
           </div>
           <div v-else class="list-group-item d-flex align-items-center">
             <div class="p-2 flex-grow-1 d-flex align-items-center">
-              <span class="badge" :class="client.perm >= 0x04000000 ? 'bg-danger' : 'bg-primary'">
-                [ {{permToStr(client.perm)}} ]
-              </span>
-              &nbsp;
               <span class="me-2">{{client.name != "" ? client.name : $t('pin.unpair_single_unknown')}}</span>
             </div>
-            <div v-if="client.connected" class="me-2 btn btn-warning" @click="disconnectClient(client.uuid)"><i class="fas fa-link-slash"></i></div>
-            <div class="me-2 btn btn-primary" @click="editClient(client)"><i class="fas fa-edit"></i></div>
-            <div class="me-2 btn btn-danger" @click="unpairSingle(client.uuid)"><i class="fas fa-trash"></i></div>
+            <button v-if="client.connected" class="me-2 btn btn-secondary" title="Disconnect" aria-label="Disconnect" @click="disconnectClient(client.uuid)"><i class="fas fa-link-slash"></i></button>
+            <button class="me-2 btn btn-secondary" title="Edit" aria-label="Edit" @click="editClient(client)"><i class="fas fa-edit"></i></button>
+            <button class="me-2 btn btn-danger" title="Remove" aria-label="Remove" @click="unpairSingle(client.uuid)"><i class="fas fa-trash"></i></button>
           </div>
         </template>
       </ul>
@@ -205,7 +223,7 @@
         <div class="list-group-item p-3 text-center"><em>{{ $t('pin.unpair_single_no_devices') }}</em></div>
       </ul>
     </div>
-  </div>
+  </main>
 </body>
 
 <script type="module">
@@ -213,32 +231,11 @@
   import { initApp } from './init'
   import Navbar from './Navbar.vue'
   import Checkbox from './Checkbox.vue'
+  import { getJson, postJson } from './api'
 
-  let resetOTPTimeout = null;
-  const qrContainer = document.createElement('div');
-  qrContainer.className = "mb-2 p-2 bg-white"
-  const qrCode = new QRCode(qrContainer);
-
-  const updateQR = (url) => {
-    qrCode.clear()
-    qrCode.makeCode(url)
-
-    const refContainer = document.querySelector('#qrRef');
-    if (refContainer) refContainer.appendChild(qrContainer);
-  }
-
-  let hostInfoCache = JSON.parse(sessionStorage.getItem('hostInfo'));
-  let hostManuallySet = false;
-
-  if (hostInfoCache) hostManuallySet = true;
-
-  const saveHostCache = ({hostAddr, hostPort}, manual) => {
-    hostInfoCache = {hostAddr, hostPort}
-    if (manual) {
-      sessionStorage.setItem('hostInfo', JSON.stringify(hostInfoCache))
-      hostManuallySet = true;
-    }
-  }
+  const CODE_LIFETIME = 3 * 60 * 1000;
+  // No 0/O or 1/l/I, this may have to be typed on a tablet
+  const PASSPHRASE_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
 
   /**
    * Permissions:
@@ -268,7 +265,7 @@
       _allow_view      = view | launch,    // Launch contains view permission
       _all_actions     = list | view | launch,
 
-      _default         = view | list,      // Default permissions for new clients
+      _default         = _all_actions | _all_inputs | clipboard_set | clipboard_read, // Default permissions for new clients
       _no              = 0,                // No permissions are granted
       _all             = _all_inputs | _all_opeiations | _all_actions, // All current permissions
     };
@@ -299,7 +296,7 @@
     _all_actions: 0x07000000,
 
     // Special permissions
-    _default: 0x03000000,
+    _default: 0x07031F00,
     _no: 0x00000000,
     _all: 0x071F1F00
   };
@@ -356,16 +353,22 @@
   const data = () => {
     return {
       platform: '',
-      editingHost: false,
-      currentTab: location.hash || '#OTP',
+      networks: [],
+      hostAddr: '',
+      hostPort: 0,
+      hostName: '',
+      isLocalHost: ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname),
       otp: '',
       passphrase: '',
-      otpMessage: '',
-      otpStatus: 'warning',
+      otpError: '',
+      expired: false,
+      expiresAt: 0,
+      secondsLeft: 0,
+      knownDevices: [],
+      connectedName: null,
+      pin: '',
       deviceName: '',
-      hostAddr: '',
-      hostPort: '',
-      hostName: '',
+      pinOk: null,
       permissionGroups,
       clients: [],
       showApplyMessage: false,
@@ -388,125 +391,104 @@
     data,
     computed: {
       deepLink() {
-        return encodeURI(`art://${this.hostAddr}:${this.hostPort}?pin=${this.otp}&passphrase=${this.passphrase}&name=${this.hostName}`);
+        const params = new URLSearchParams({ pin: this.otp, passphrase: this.passphrase, name: this.hostName });
+        // Android's Uri does not read + as a space
+        return `art://${this.hostAddr}:${this.hostPort}?${params.toString().replaceAll('+', '%20')}`;
       },
-      canSaveHost() {
-        return !!(this.hostAddr && this.hostPort);
+      timeLeft() {
+        return `${Math.floor(this.secondsLeft / 60)}:${String(this.secondsLeft % 60).padStart(2, '0')}`;
       }
     },
-    created() {
+    watch: {
+      deepLink() {
+        if (this.otp) this.drawCode();
+      }
+    },
+    async created() {
       this.refreshClients();
+      await this.loadNetworks();
+      if (location.hash === '#new' && this.hostAddr) {
+        history.replaceState(null, '', location.pathname);
+        this.requestOTP();
+      }
+    },
+    mounted() {
+      if (location.hash === '#PIN') this.$refs.pin.focus();
+      setInterval(() => this.tick(), 1000);
+      // Joining a hotspot while this page is open changes the address
+      setInterval(() => this.loadNetworks(), 5000);
     },
     methods: {
-      switchTab(currentTab) {
-        location.hash = currentTab;
-        const clients = this.clients;
-        Object.assign(this, data(), { clients });
-        hostInfoCache = null;
-        clearTimeout(resetOTPTimeout);
-      },
-      editHost() {
-        this.editingHost = !this.editingHost;
-        Object.assign(this, hostInfoCache);
-      },
-      saveHost() {
-        if (!this.canSaveHost) return;
-        updateQR(this.deepLink);
-        this.editingHost = false;
-        saveHostCache(this, true);
-      },
-      registerDevice(e) {
-        let pin = document.querySelector("#pin-input").value;
-        let name = document.querySelector("#name-input").value;
-        document.querySelector("#status").innerHTML = "";
-        let b = JSON.stringify({pin: pin, name: name});
-        fetch("./api/pin", {
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          method: 'POST',
-          body: b
-        })
-          .then((response) => response.json())
-          .then((response) => {
-            if (response.status === true) {
-              document.querySelector(
-                "#status"
-              ).innerHTML = `<div class="alert alert-success" role="alert">${this.i18n.t('pin.pair_success')}</div>`;
-              document.querySelector("#pin-input").value = "";
-              document.querySelector("#name-input").value = "";
-
-              setTimeout(() => this.refreshClients(), 1000);
-
-              alert(this.i18n.t('pin.pair_success_check_perm'));
-            } else {
-              document.querySelector(
-                "#status"
-              ).innerHTML = `<div class="alert alert-danger" role="alert">${this.i18n.t('pin.pair_failure')}</div>`;
-            }
-          });
-      },
-      requestOTP() {
-        if (this.editingHost) return;
-
-        fetch("./api/otp", {
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          method: 'POST',
-          body: JSON.stringify({ passphrase: this.passphrase, deviceName: this.deviceName })
-        })
-        .then(resp => resp.json())
-        .then(resp => {
-          if (!resp.status) {
-            this.otpMessage = resp.message
-            this.otpStatus = 'danger'
-            return
+      async loadNetworks() {
+        try {
+          const status = await getJson('./api/status');
+          const real = status.networks.filter(network => !network.virtual);
+          this.networks = real.length ? real : status.networks;
+          this.hostPort = status.port;
+        } catch (e) {
+          // Only Windows reports its networks
+          if (!this.networks.length && !this.isLocalHost) {
+            this.networks = [{ ip: location.hostname, name: location.hostname }];
+            this.hostPort = parseInt(location.port, 10) - 1;
           }
-
-          this.otp = resp.otp
-          this.hostName = resp.name
-          this.otpStatus = 'success'
-          this.otpMessage = this.i18n.t('pin.otp_success')
-
-          const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].indexOf(location.hostname) >= 0
-
-          if (hostManuallySet) {
-            Object.assign(this, hostInfoCache);
-          } else {
-            this.hostAddr = resp.ip
-            this.hostPort = parseInt(location.port, 10) - 1
-
-            if (!isLocalHost) {
-              this.hostAddr = location.hostname
-            }
-
-            saveHostCache(this);
-          }
-
-          if (this.hostAddr) {
-            updateQR(this.deepLink);
-
-            if (resetOTPTimeout !== null) clearTimeout(resetOTPTimeout)
-            resetOTPTimeout = setTimeout(() => {
-              Object.assign(this, data(), {
-                otp: this.i18n.t('pin.otp_expired'),
-                otpMessage: this.i18n.t('pin.otp_expired_msg')
-              })
-              resetOTPTimeout = null
-            }, 3 * 60 * 1000)
-
-            if (!isLocalHost) {
-              setTimeout(() => {
-                if (window.confirm(this.i18n.t('pin.otp_pair_now'))) {
-                  window.open(this.deepLink);
-                }
-              }, 0)
-            }
-          }
-        })
+        }
+        if (!this.networks.some(network => network.ip === this.hostAddr)) {
+          // If this page is open on another device, the address in use is known to work
+          const current = this.networks.find(network => network.ip === location.hostname);
+          this.hostAddr = (current ?? this.networks[0])?.ip ?? '';
+        }
+      },
+      drawCode() {
+        this.$refs.qr.replaceChildren();
+        new QRCode(this.$refs.qr, { text: this.deepLink, width: 472, height: 472, correctLevel: QRCode.CorrectLevel.M });
+      },
+      async requestOTP() {
+        this.otpError = '';
+        this.connectedName = null;
+        const random = crypto.getRandomValues(new Uint8Array(6));
+        const passphrase = [...random].map(byte => PASSPHRASE_CHARS[byte % PASSPHRASE_CHARS.length]).join('');
+        try {
+          const response = await postJson('./api/otp', { passphrase, deviceName: '' });
+          if (!response.status) throw new Error(response.message);
+          this.knownDevices = this.clients.map(client => client.uuid);
+          this.passphrase = passphrase;
+          this.hostName = response.name;
+          this.otp = response.otp;
+          this.expired = false;
+          this.expiresAt = Date.now() + CODE_LIFETIME;
+          this.secondsLeft = CODE_LIFETIME / 1000;
+        } catch (e) {
+          this.otpError = e.message;
+        }
+      },
+      async tick() {
+        if (!this.otp) return;
+        this.secondsLeft = Math.max(0, Math.round((this.expiresAt - Date.now()) / 1000));
+        if (!this.secondsLeft) {
+          this.otp = '';
+          this.expired = true;
+          return;
+        }
+        if (this.secondsLeft % 2) return;
+        const { named_certs } = await getJson('./api/clients/list').catch(() => ({}));
+        const added = (named_certs ?? []).find(client => !this.knownDevices.includes(client.uuid));
+        if (added && this.otp) {
+          this.otp = '';
+          this.connectedName = added.name;
+          if (!currentEditingClient) this.refreshClients();
+        }
+      },
+      async registerDevice() {
+        this.pinOk = null;
+        try {
+          this.pinOk = (await postJson('./api/pin', { pin: this.pin, name: this.deviceName })).status === true;
+        } catch (e) {
+          this.pinOk = false;
+        }
+        if (this.pinOk) {
+          this.pin = this.deviceName = '';
+          setTimeout(() => this.refreshClients(), 1000);
+        }
       },
       clickedApplyBanner() {
         this.showApplyMessage = false;
@@ -536,8 +518,6 @@
         client.edit_do = JSON.parse(JSON.stringify(client.do || []));
         client.edit_undo = JSON.parse(JSON.stringify(client.undo || []));
         currentEditingClient = client;
-
-        console.log(client.do, client.undo)
       },
       cancelEdit(client) {
         currentEditingClient = null;

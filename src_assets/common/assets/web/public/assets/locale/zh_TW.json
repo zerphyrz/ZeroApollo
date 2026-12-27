@@ -211,7 +211,6 @@
     "file_state_desc": "儲存目前 Sunshine 狀態的檔案",
     "gamepad": "模擬遊戲手把類型",
     "gamepad_auto": "自動選擇選項",
-    "gamepad_desc": "選擇要在主機上模擬的遊戲手把類型",
     "gamepad_ds4": "DS4 (PS4)",
     "gamepad_ds4_manual": "DS4 選擇選項",
     "gamepad_ds5": "DS5 (PS5)",
@@ -271,8 +270,6 @@
     "mouse_desc": "允許訪客使用滑鼠控制主機系統",
     "native_pen_touch": "原生筆/觸控支援",
     "native_pen_touch_desc": "啟用後，Sunshine 將從 Moonlight 用戶端傳遞本機筆觸事件。對於沒有原生筆/觸控支援的舊版應用程式來說，停用此功能可能很有用。",
-    "notify_pre_releases": "發佈前通知",
-    "notify_pre_releases_desc": "是否接收 Sunshine 的新預發佈版本通知",
     "nvenc_h264_cavlc": "在 H.264 中選擇 CAVLC 而非 CABAC",
     "nvenc_h264_cavlc_desc": "較簡單的熵編碼形式。CAVLC需要約多10%的位元率才能達到相同的畫質。這僅對非常舊的解碼裝置有影響。",
     "nvenc_latency_over_power": "相較於省電，更傾向於較低的編碼延遲",
@@ -377,27 +374,13 @@
     "wan_encryption_mode_desc": "這會決定在網際網路上串流時，何時會使用加密。加密可能會降低串流效能，尤其是在效能較低的主機和用戶端上。"
   },
   "index": {
-    "description": "Sunshine 是 Moonlight 的自架遊戲串流主機。",
-    "download": "下載",
-    "installed_version_not_stable": "您正在運行的是 Sunshine 的預發行版本。您可能會遇到錯誤或其他問題。請報告您遇到的任何問題。感謝您的協助，讓 Sunshine 成為更好的軟體！",
-    "loading_latest": "正在載入最新版本…",
-    "new_pre_release": "提供新的預發行版本！",
-    "new_stable": "有新的穩定版本可用！",
-    "startup_errors": "<b>注意！</b> Sunshine 在啟動時檢測到這些錯誤。我們<b>強烈建議</b>在開始串流之前修復它們。",
-    "version_dirty": "感謝您的協助，讓 Sunshine 成為更好的軟體！",
-    "version_latest": "您正在執行最新版本的 Sunshine",
-    "welcome": "你好，Sunshine！"
+    "startup_errors": "<b>注意！</b> Sunshine 在啟動時檢測到這些錯誤。我們<b>強烈建議</b>在開始串流之前修復它們。"
   },
   "navbar": {
     "applications": "應用程式",
     "configuration": "組態",
     "home": "首頁",
     "password": "變更密碼",
-    "pin": "Pin 碼",
-    "theme_auto": "自動",
-    "theme_dark": "深色主題",
-    "theme_light": "淺色主題",
-    "toggle_theme": "主題",
     "troubleshoot": "疑難排解"
   },
   "password": {
@@ -408,24 +391,7 @@
     "password_change": "密碼變更",
     "success_msg": "密碼已成功變更！此頁面將很快重新載入，您的瀏覽器將要求輸入新的憑證。"
   },
-  "pin": {
-    "device_name": "裝置名稱",
-    "pair_failure": "配對失敗：請確認 PIN 碼是否輸入正確",
-    "pair_success": "成功！請檢查 Moonlight 來繼續",
-    "pin_pairing": "PIN 碼配對",
-    "send": "發送",
-    "warning_msg": "請確保您可以存取要配對的用戶端。此軟體可讓對方完全控制您的電腦，請小心使用！"
-  },
-  "resource_card": {
-    "github_discussions": "GitHub 討論區",
-    "legal": "法律資訊",
-    "legal_desc": "繼續使用本軟體即表示您同意下列文件中的條款和條件。",
-    "license": "許可證",
-    "lizardbyte_website": "LizardByte 網站",
-    "resources": "資源",
-    "resources_desc": "Sunshine 相關資源！",
-    "third_party_notice": "第三方通知"
-  },
+  "pin": {},
   "troubleshooting": {
     "dd_reset": "重置為既存的顯示裝置設定",
     "dd_reset_desc": "如果 Sunshine 在嘗試恢復更改過的顯示裝置設定時卡住，您可以重置設定並手動恢復顯示狀態。",
@@ -453,9 +419,6 @@
   },
   "welcome": {
     "confirm_password": "確認密碼",
-    "create_creds": "在開始之前，我們需要您建立新的使用者名稱和密碼，以便存取 Web UI。",
-    "create_creds_alert": "存取 Sunshine 的 Web UI 需要以下憑證。請妥善保管，因為您將無法再查看這些憑證！",
-    "greeting": "歡迎來到 Sunshine！",
     "login": "登入",
     "welcome_success": "此頁面將很快重新載入，您的瀏覽器會要求您提供新的憑證"
   }

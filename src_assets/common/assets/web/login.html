@@ -1,130 +1,82 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="auto">
+<html lang="en" data-bs-theme="dark">
 
 <head>
   <%- header %>
 </head>
 
 <body id="app" v-cloak>
-  <main role="main" style="max-width: 1200px; margin: 1em auto">
-    <div class="d-flex justify-content-center">
-      <div class="card p-2">
-        <header>
-          <h1 class="mb-0">
-            <img src="/images/logo-apollo-45.png" height="45" alt="">
-            {{ $t('welcome.greeting') }}
-          </h1>
-        </header>
-        <form @submit.prevent="login" class="mt-4">
-          <div class="mb-2">
-            <label for="usernameInput" class="form-label">{{ $t('_common.username') }}</label>
-            <input type="text" class="form-control" id="usernameInput" autocomplete="username"
-              v-model="passwordData.username" required autofocus/>
-          </div>
-          <div class="mb-2">
-            <label for="passwordInput" class="form-label">{{ $t('_common.password') }}</label>
-            <input type="password" class="form-control" id="passwordInput" autocomplete="password"
-              v-model="passwordData.password" required />
-          </div>
-          <div class="mb-3 form-check">
-            <label for="savePassword" class="form-check-label">{{ $t('login.save_password') }}</label>
-            <input type="checkbox" class="form-check-input" id="savePassword" v-model="savePassword"/>
-          </div>
-          <button type="submit" class="btn btn-primary w-100 mb-2" v-bind:disabled="loading">
-            {{ $t('welcome.login') }}
-          </button>
-          <div class="alert alert-danger" v-if="error"><b>{{ $t('_common.error') }}</b> {{error}}</div>
-          <div class="alert alert-success" v-if="success">
-            <b>{{ $t('_common.success') }}</b> {{ $t('welcome.login_success') }}
-          </div>
-        </form>
+  <main class="z-gate">
+    <form class="z-panel" @submit.prevent="login">
+      <img src="/images/logo-apollo-45.png" width="56" height="56" alt="">
+      <h1 class="mb-3">{{ $t('login.title') }}</h1>
+      <div class="mb-3">
+        <label for="usernameInput" class="form-label">{{ $t('_common.username') }}</label>
+        <input type="text" class="form-control" id="usernameInput" autocomplete="username" v-model="username" required autofocus />
       </div>
-    </div>
+      <div class="mb-3">
+        <label for="passwordInput" class="form-label">{{ $t('_common.password') }}</label>
+        <input type="password" class="form-control" id="passwordInput" autocomplete="current-password" v-model="password" required />
+      </div>
+      <div class="mb-3 form-check">
+        <input type="checkbox" class="form-check-input" id="savePassword" v-model="savePassword" />
+        <label for="savePassword" class="form-check-label">{{ $t('login.save_password') }}</label>
+      </div>
+      <button type="submit" class="btn btn-primary w-100" :disabled="loading">{{ $t('login.sign_in') }}</button>
+      <div class="alert alert-danger mt-3 mb-0" role="alert" v-if="error">{{ error }}</div>
+    </form>
   </main>
 </body>
 
 <script type="module">
-  import { createApp, ref, onMounted } from "vue"
-  import { loadAutoTheme } from './theme'
+  import { createApp } from 'vue'
   import { initApp } from './init'
 
-  let app = createApp({
-    setup() {
-      loadAutoTheme()
-
-      const error = ref('');
-      const success = ref(false);
-      const loading = ref(false);
-      const savePassword = ref(false);
-
-      const data = {
-        error,
-        success,
-        loading,
-        savePassword,
-        passwordData: {
-          username: '',
-          password: ''
+  const app = createApp({
+    data() {
+      return { username: '', password: '', savePassword: false, error: null, loading: false }
+    },
+    mounted() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('login'))
+        if (saved) {
+          Object.assign(this, { username: saved.username, password: saved.password, savePassword: true })
+          this.login()
         }
+      } catch (e) {
+        localStorage.removeItem('login')
       }
-
-      const savedPasswordStr = localStorage.getItem('login')
-      if (savedPasswordStr) {
-        try {
-          const { username, password } = JSON.parse(savedPasswordStr);
-          savePassword.value = true;
-          data.passwordData = {
-            username,
-            password
-          }
-        } catch (e) {
-          console.error('Reading saved password failed!', e);
-        }
-      }
-
-      return data
     },
     methods: {
-      login() {
-        this.error = null;
-        this.loading = true;
-        if (!this.savePassword) {
-          localStorage.removeItem('login')
-        }
-        fetch("./api/login", {
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          method: 'POST',
-          body: JSON.stringify(this.passwordData),
-        }).then((res) => {
-          this.loading = false;
-          if (res.status === 200) {
-            this.success = true;
-            if (this.savePassword) {
-              localStorage.setItem('login', JSON.stringify(this.passwordData));
-            }
-            const url = new URL(window.location);
-            const redirectUrl = url.searchParams.get('redir');
-            const hash = url.hash;
-            if (redirectUrl && redirectUrl.startsWith('.')) {
-              location.href = redirectUrl + hash;
-            } else {
-              location.href = './' + hash;
-            }
-          } else {
-            if (res.status === 401) {
-              throw new Error('Please check your username and password')
-            } else {
-              throw new Error(`Server returned ${res.status}`);
-            }
+      async login() {
+        this.error = null
+        this.loading = true
+        const { username, password } = this
+        // Only kept if it works, so a wrong password is never retried by itself
+        localStorage.removeItem('login')
+        try {
+          const response = await fetch('./api/login', {
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+            body: JSON.stringify({ username, password })
+          })
+          if (response.status !== 200) {
+            this.error = response.status === 401 ? this.$t('login.wrong') : `HTTP ${response.status}`
+            this.loading = false
+            return
           }
-        }).catch((e) => {
-          this.error = `Login failed: ${e.message}`;
-        });
-      },
-    },
-  });
+          if (this.savePassword) localStorage.setItem('login', JSON.stringify({ username, password }))
+          const redirect = new URL(location).searchParams.get('redir')
+          location.href = (redirect?.startsWith('.') ? redirect : './') + location.hash
+        } catch (e) {
+          this.error = this.$t('home.offline')
+          this.loading = false
+          // A connection hiccup is no reason to forget the password
+          if (this.savePassword) localStorage.setItem('login', JSON.stringify({ username, password }))
+        }
+      }
+    }
+  })
 
-  initApp(app);
+  initApp(app)
 </script>

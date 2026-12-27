@@ -211,7 +211,6 @@
     "file_state_desc": "Soubor, ve kterém je uložen aktuální stav Sunshine",
     "gamepad": "Typ emulovaného gamepadu",
     "gamepad_auto": "Možnosti automatického výběru",
-    "gamepad_desc": "Výběr typu gamepadu pro emulaci v hostitelském počítači",
     "gamepad_ds4": "DS4 (PS4)",
     "gamepad_ds4_manual": "Možnosti výběru DS4",
     "gamepad_ds5": "DS5 (PS5)",
@@ -271,8 +270,6 @@
     "mouse_desc": "Umožňuje hostům ovládat systém pomocí myši",
     "native_pen_touch": "Nativní podpora pera/dotyku",
     "native_pen_touch_desc": "Je-li tato funkce povolena, bude Sunshine předávat nativní události pera/dotyku z klientů Moonlight. To může být užitečné vypnout pro starší aplikace bez nativní podpory pera/dotyku.",
-    "notify_pre_releases": "Oznámení před vydáním",
-    "notify_pre_releases_desc": "Zda chcete být informováni o nových předběžných verzích Sunshine",
     "nvenc_h264_cavlc": "Preferovat CAVLC před CABAC v H.264",
     "nvenc_h264_cavlc_desc": "Jednodušší forma entropického kódování. CAVLC potřebuje pro stejnou kvalitu přibližně o 10 % vyšší datový tok. Má význam pouze pro opravdu stará dekódovací zařízení.",
     "nvenc_latency_over_power": "Preferovat nižší latenci kódování před úsporami energie",
@@ -377,27 +374,13 @@
     "wan_encryption_mode_desc": "Určuje, kdy bude šifrování použito při streamování přes internet. Šifrování může snížit streamovací výkon, zejména u méně výkonných hostitelů a klientů."
   },
   "index": {
-    "description": "Sunshine je samostatný hostitel herního streamu pro Moonlight.",
-    "download": "Stáhnout",
-    "installed_version_not_stable": "Používáte předběžnou verzi Sunshine. Mohou se vyskytnout chyby nebo jiné problémy. Nahlaste prosím všechny problémy, se kterými se setkáte. Děkujeme, že pomáháte vytvořit lepší software Sunshine!",
-    "loading_latest": "Načítání nejnovější verze...",
-    "new_pre_release": "K dispozici je nová verze před vydáním!",
-    "new_stable": "K dispozici je nová stabilní verze!",
-    "startup_errors": "<b>Pozor!</b> Sunshine zjistil tyto chyby při spuštění. <b>DŮRAZNĚ DOPORUČUJEME</b> je před streamováním opravit.",
-    "version_dirty": "Děkujeme, že pomáháte vylepšovat software Sunshine!",
-    "version_latest": "Používáte nejnovější verzi Sunshine",
-    "welcome": "Ahoj, Sunshine!"
+    "startup_errors": "<b>Pozor!</b> Sunshine zjistil tyto chyby při spuštění. <b>DŮRAZNĚ DOPORUČUJEME</b> je před streamováním opravit."
   },
   "navbar": {
     "applications": "Aplikace",
     "configuration": "Konfigurace",
     "home": "Domů",
     "password": "Změnit heslo",
-    "pin": "PIN",
-    "theme_auto": "Automaticky",
-    "theme_dark": "Tmavý",
-    "theme_light": "Světlý",
-    "toggle_theme": "Téma",
     "troubleshoot": "Řešení problémů"
   },
   "password": {
@@ -408,24 +391,7 @@
     "password_change": "Změna hesla",
     "success_msg": "Heslo bylo úspěšně změněno! Tato stránka se brzy znovu načte a prohlížeč vás požádá o zadání nových přihlašovacích údajů."
   },
-  "pin": {
-    "device_name": "Název zařízení",
-    "pair_failure": "Spárování se nezdařilo: Zkontrolujte, zda je PIN správně zadán",
-    "pair_success": "Úspěch! Prosím, zkontrolujte Moonlight pro pokračování",
-    "pin_pairing": "Párování PIN",
-    "send": "Odeslat",
-    "warning_msg": "Ujistěte se, že máte přístup ke klientovi, se kterým se párujete. Tento software může dát počítači úplnou kontrolu, proto buďte opatrní!"
-  },
-  "resource_card": {
-    "github_discussions": "Diskuse na GitHubu",
-    "legal": "Právní předpisy",
-    "legal_desc": "Dalším používáním tohoto softwaru souhlasíte s podmínkami uvedenými v následujících dokumentech.",
-    "license": "Licence",
-    "lizardbyte_website": "Webové stránky LizardByte",
-    "resources": "Zdroje",
-    "resources_desc": "Zdroje pro Sunshine!",
-    "third_party_notice": "Oznámení třetí strany"
-  },
+  "pin": {},
   "troubleshooting": {
     "dd_reset": "Obnovení nastavení zařízení s trvalým displejem",
     "dd_reset_desc": "Pokud se Sunshine zasekne při pokusu o obnovení změněných nastavení zobrazovacího zařízení, můžete obnovit nastavení a pokračovat v obnovení stavu displeje ručně.",
@@ -453,9 +419,6 @@
   },
   "welcome": {
     "confirm_password": "Potvrdit heslo",
-    "create_creds": "Před zahájením je třeba vytvořit nové uživatelské jméno a heslo pro přístup k webovému uživatelskému rozhraní.",
-    "create_creds_alert": "Pro přístup k webovému uživatelskému rozhraní Sunshine je třeba zadat níže uvedené přihlašovací údaje. Uchovávejte je v bezpečí, protože už je nikdy neuvidíte!",
-    "greeting": "Vítejte v Sunshine!",
     "login": "Přihlásit se",
     "welcome_success": "Tato stránka se brzy znovu načte a prohlížeč vás požádá o nové přihlašovací údaje"
   }

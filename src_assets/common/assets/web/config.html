@@ -1,35 +1,24 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="auto">
+<html lang="en" data-bs-theme="dark">
 
 <head>
   <%- header %>
     <style>
-      .config-page {
-        padding: 1em;
-        border: 1px solid #dee2e6;
-        border-top: none;
-      }
-
-      .pre-wrap {
-        white-space: pre-wrap;
-      }
-
-      .buttons {
-        padding: 1em 0;
-      }
+      .pre-wrap { white-space: pre-wrap; }
+      .buttons { position: sticky; bottom: 0; padding: 14px 0; background: var(--z-bg); }
     </style>
 </head>
 
 <body id="app" v-cloak>
   <Navbar></Navbar>
   <div class="container">
-    <h1 class="my-4">{{ $t('config.configuration') }}</h1>
+    <h1 class="mb-3">{{ $t('config.configuration') }}</h1>
     <div class="form" v-if="config">
       <!-- Header -->
       <ul class="nav nav-tabs">
         <li class="nav-item" v-for="tab in tabs" :key="tab.id">
           <a class="nav-link" :class="{'active': tab.id === currentTab}" href="#"
-            @click="currentTab = tab.id">{{tab.name}}</a>
+            @click.prevent="currentTab = tab.id">{{tab.name}}</a>
         </li>
       </ul>
 
@@ -151,7 +140,7 @@
               "global_prep_cmd": [],
               "global_state_cmd": [],
               "server_cmd": [],
-              "notify_pre_releases": "disabled",
+              "keep_awake": "enabled",
               "system_tray": "enabled",
               "hide_tray_controls": "disabled",
               "enable_pairing": "enabled",
@@ -163,7 +152,7 @@
             name: "Input",
             options: {
               "controller": "enabled",
-              "gamepad": "auto",
+              "gamepad": "x360",
               "ds4_back_as_touchpad_click": "enabled",
               "motion_as_ds4": "enabled",
               "touchpad_as_ds4": "enabled",
@@ -379,6 +368,11 @@
           this.config.global_prep_cmd ??= [];
           this.config.global_state_cmd ??= [];
           this.config.server_cmd ??= [];
+
+          if (this.platform !== 'windows') {
+            // The host only prefers Xbox 360 on Windows
+            this.tabs.find(tab => tab.id === 'input').options.gamepad = 'auto';
+          }
 
           // Populate default values from tabs options
           this.tabs.forEach(tab => {
