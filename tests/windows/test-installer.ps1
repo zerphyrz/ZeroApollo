@@ -16,6 +16,9 @@ $null = New-Item -ItemType Directory -Force $Results
 $Results = (Resolve-Path $Results).Path
 $Root = "$env:ProgramFiles\ZeroApollo"
 $Failures = 0
+# Windows Server has no driver for Xbox controllers, and there is no virtual display driver for ARM
+$hasXbox = Test-Path "$env:SystemRoot\INF\xusb22.inf"
+$hasDisplay = $env:PROCESSOR_ARCHITECTURE -ne 'ARM64'
 $null = Start-Transcript (Join-Path $Results 'test.log')
 
 function Check([string]$Name, [scriptblock]$Test) {
@@ -104,13 +107,11 @@ Write-Host $live
 $live = $live | ConvertFrom-Json
 Check 'status lists the network' { $live.networks[0].ip -eq $ip }
 Check 'host has a controller driver' { $live.controller }
-Check 'host has a virtual display' { $live.vdisplay }
+if ($hasDisplay) { Check 'host has a virtual display' { $live.vdisplay } }
 
 $controller = Post '/api/controller-test' @{}
 Write-Host $controller
-Check 'a game sees the virtual controller (XInput)' { ($controller | ConvertFrom-Json).status }
-Write-Host "Xbox 360 driver files: $(Get-ChildItem "$env:SystemRoot\INF\xusb2*.inf" | ForEach-Object Name)"
-Write-Host ((& pnputil.exe /enum-devices /deviceid 'USB\VID_045E&PID_028E' /drivers) -join "`n")
+if ($hasXbox) { Check 'a game sees the virtual controller (XInput)' { ($controller | ConvertFrom-Json).status } }
 
 $fix = Post '/api/setup' @{ action = 'Repair' }
 Write-Host $fix
@@ -128,10 +129,12 @@ Check 'the tablet sees the apps' { $tablet.apps -contains 'Desktop' }
 Check 'the tablet can start the desktop' { $tablet.launched }
 $stream = $tablet.stream
 Check 'the desktop streams to the tablet' { $stream.connected -and $stream.frames -gt 100 }
-Check "a PlayStation controller on the tablet works in a game without Steam" { $stream.slot -ge 0 -and $stream.presses -gt 0 }
-Check 'no button press is lost' { $stream.presses -gt 0 -and $stream.missed_presses -eq 0 }
-Check 'buttons arrive within a frame (16 ms)' { $stream.delay_median_ms -ge 0 -and $stream.delay_median_ms -lt 16 }
-Check 'games can rumble the controller' { $stream.rumble }
+if ($hasXbox) {
+    Check "a PlayStation controller on the tablet works in a game without Steam" { $stream.slot -ge 0 -and $stream.presses -gt 0 }
+    Check 'no button press is lost' { $stream.presses -gt 0 -and $stream.missed_presses -eq 0 }
+    Check 'buttons arrive within a frame (16 ms)' { $stream.delay_median_ms -ge 0 -and $stream.delay_median_ms -lt 16 }
+    Check 'games can rumble the controller' { $stream.rumble }
+}
 Check 'the tablet is listed' { (Request @('-b', $Cookies, 'https://localhost:47990/api/clients/list')) -match 'Tablet' }
 $info = Request @("http://${ip}:47989/serverinfo?uniqueid=0123456789ABCDEF")
 Write-Host $info
@@ -151,6 +154,7 @@ Remove-NetIPAddress -IPAddress 192.168.43.77 -Confirm:$false -ErrorAction Silent
 
 # Automatic sign-in is off, so this shows the login page
 Screenshot 'window-later.png'
+Get-Content "$Root\config\sunshine.log" | Select-String 'Warning:|Gamepad' | Select-Object -Last 25 | ForEach-Object Line
 Copy-Item "$Root\config\sunshine.log" (Join-Path $Results 'host.log') -ErrorAction SilentlyContinue
 
 Write-Host '--- Update over the running version'

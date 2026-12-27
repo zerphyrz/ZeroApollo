@@ -295,6 +295,10 @@ int main(int argc, char *argv[]) {
 #endif
 
   task_pool.start(1);
+  // Its only thread passes on controller, mouse and keyboard input, which must not wait for video or a busy game
+  task_pool.push([]() {
+    platf::adjust_thread_priority(platf::thread_priority_e::critical);
+  });
 
   // Create signal handler after logging has been initialized
   auto shutdown_event = mail::man->event<bool>(mail::shutdown);

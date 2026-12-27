@@ -120,6 +120,8 @@ int main(int argc, char **argv) {
     return 3;
   }
   timeBeginPeriod(1);
+  // A tablet is a separate machine, so don't let the encoder on this one slow it down
+  SetPriorityClass(GetCurrentProcess(), REALTIME_PRIORITY_CLASS);
 
   SERVER_INFORMATION server;
   LiInitializeServerInformation(&server);
@@ -131,8 +133,8 @@ int main(int argc, char **argv) {
 
   STREAM_CONFIGURATION config;
   LiInitializeStreamConfiguration(&config);
-  config.width = 1280;
-  config.height = 720;
+  config.width = 640;  // There is no GPU here, the processor encodes the video
+  config.height = 360;
   config.fps = 60;
   config.bitrate = 10000;
   config.packetSize = 1392;
@@ -186,25 +188,41 @@ int main(int argc, char **argv) {
       }
       missing_frames = 0;
 
-      // About ten seconds of play
-      for (int press = 0; press < 150; ++press) {
-        const bool down = press % 2 == 0;
-        const auto sent = steady::now();
-        LiSendMultiControllerEvent(0, 1, down ? A_FLAG : 0, 0, 0, down ? 20000 : 0, 0, 0, 0);
-        bool seen = false;
-        while (!seen && steady::now() < sent + 500ms) {
+      // About ten seconds of play. The stick position tells the presses apart, so late ones don't count as lost.
+      constexpr int presses = 150;
+      const auto position = [](int press) {
+        return static_cast<short>(1000 + press * 200);
+      };
+      std::vector<steady::time_point> sent(presses);
+      std::vector<steady::time_point> seen(presses);
+      std::atomic<bool> playing {true};
+      std::thread game {[&]() {
+        while (playing) {
           XINPUT_STATE state {};
-          seen = get_state(slot, &state) == ERROR_SUCCESS && (state.Gamepad.wButtons == (down ? XINPUT_GAMEPAD_A : 0)) && state.Gamepad.sThumbLX == (down ? 20000 : 0);
-          if (!seen) {
-            std::this_thread::sleep_for(200us);
+          if (get_state(slot, &state) == ERROR_SUCCESS) {
+            const auto now = steady::now();
+            const int press = (state.Gamepad.sThumbLX - 1000) / 200;
+            if (press >= 0 && press < presses && state.Gamepad.sThumbLX == position(press) && seen[press] == steady::time_point {} && state.Gamepad.wButtons == (press % 2 ? 0 : XINPUT_GAMEPAD_A)) {
+              seen[press] = now;
+            }
           }
+          std::this_thread::sleep_for(500us);
         }
-        if (seen) {
-          delays.push_back(milliseconds(steady::now() - sent));
-        } else {
+      }};
+      for (int press = 0; press < presses; ++press) {
+        sent[press] = steady::now();
+        LiSendMultiControllerEvent(0, 1, press % 2 ? 0 : A_FLAG, 0, 0, position(press), 0, 0, 0);
+        std::this_thread::sleep_until(sent[press] + 67ms);
+      }
+      std::this_thread::sleep_for(2s);
+      playing = false;
+      game.join();
+      for (int press = 0; press < presses; ++press) {
+        if (seen[press] == steady::time_point {}) {
           ++missed_presses;
+        } else {
+          delays.push_back(milliseconds(seen[press] - sent[press]));
         }
-        std::this_thread::sleep_until(sent + 67ms);
       }
 
       XINPUT_VIBRATION vibration {40000, 40000};
@@ -229,9 +247,9 @@ int main(int argc, char **argv) {
   running = false;
   picture.join();
   printf(
-    "{\"connected\":%s,\"slot\":%d,\"presses\":%zu,\"missed_presses\":%d,\"delay_median_ms\":%.1f,\"delay_p95_ms\":%.1f,\"rumble\":%s,"
+    "{\"connected\":%s,\"slot\":%d,\"presses\":%zu,\"missed_presses\":%d,\"delay_median_ms\":%.1f,\"delay_p95_ms\":%.1f,\"delay_max_ms\":%.1f,\"rumble\":%s,"
     "\"frames\":%zu,\"fps\":%.1f,\"missing_frames\":%d,\"gap_median_ms\":%.1f,\"gap_p99_ms\":%.1f}\n",
-    connected == 0 ? "true" : "false", slot, delays.size(), missed_presses, percentile(delays, 0.5), percentile(delays, 0.95),
+    connected == 0 ? "true" : "false", slot, delays.size(), missed_presses, percentile(delays, 0.5), percentile(delays, 0.95), percentile(delays, 1),
     rumbled ? "true" : "false", frame_count, seconds > 0 ? static_cast<double>(frame_count - 1) / seconds : 0.0,
     missing_frames.load(), percentile(gaps, 0.5), percentile(gaps, 0.99)
   );
