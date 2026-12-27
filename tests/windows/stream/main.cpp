@@ -164,6 +164,7 @@ int main(int argc, char **argv) {
 
   int slot = -1;
   int missed_presses = 0;
+  int hidden_presses = 0;
   std::vector<double> delays;
   std::vector<double> gaps;
   double seconds = 0;
@@ -195,6 +196,7 @@ int main(int argc, char **argv) {
       };
       std::vector<steady::time_point> sent(presses);
       std::vector<steady::time_point> seen(presses);
+      std::vector<DWORD> packets(presses);
       std::atomic<bool> playing {true};
       std::vector<std::string> history;  // Every change a game sees, to explain missed presses
       const auto start = steady::now();
@@ -216,6 +218,7 @@ int main(int argc, char **argv) {
             const int press = (state.Gamepad.sThumbLX - 1000) / 200;
             if (press >= 0 && press < presses && state.Gamepad.sThumbLX == position(press) && seen[press] == steady::time_point {} && state.Gamepad.wButtons == (press % 2 ? 0 : XINPUT_GAMEPAD_A)) {
               seen[press] = now;
+              packets[press] = state.dwPacketNumber;
             }
           }
           std::this_thread::sleep_for(500us);
@@ -229,16 +232,23 @@ int main(int argc, char **argv) {
       std::this_thread::sleep_for(2s);
       playing = false;
       game.join();
+      // Windows hides the controller from programs in the background while some of its own windows are in front, but
+      // keeps counting the controller's reports. Presses are only lost if there are fewer reports than presses.
+      int previous = -1;
       for (int press = 0; press < presses; ++press) {
         if (seen[press] == steady::time_point {}) {
-          ++missed_presses;
-          fprintf(stderr, "missed %d ", press);
-        } else {
-          delays.push_back(milliseconds(seen[press] - sent[press]));
+          continue;
         }
+        delays.push_back(milliseconds(seen[press] - sent[press]));
+        const int skipped = press - previous - 1;
+        const int reports = previous < 0 ? 0 : static_cast<int>(packets[press] - packets[previous]) - 1;
+        missed_presses += std::max(0, skipped - reports);
+        hidden_presses += std::min(skipped, std::max(0, reports));
+        previous = press;
       }
+      missed_presses += presses - 1 - previous;
 
-      if (missed_presses) {
+      if (missed_presses || hidden_presses) {
         wchar_t title[128] {};
         wchar_t name[128] {};
         GetWindowTextW(GetForegroundWindow(), title, 128);
@@ -271,9 +281,9 @@ int main(int argc, char **argv) {
   running = false;
   picture.join();
   printf(
-    "{\"connected\":%s,\"slot\":%d,\"presses\":%zu,\"missed_presses\":%d,\"delay_median_ms\":%.1f,\"delay_p95_ms\":%.1f,\"delay_max_ms\":%.1f,\"rumble\":%s,"
+    "{\"connected\":%s,\"slot\":%d,\"presses\":%zu,\"missed_presses\":%d,\"hidden_presses\":%d,\"delay_median_ms\":%.1f,\"delay_p95_ms\":%.1f,\"delay_max_ms\":%.1f,\"rumble\":%s,"
     "\"frames\":%zu,\"fps\":%.1f,\"missing_frames\":%d,\"gap_median_ms\":%.1f,\"gap_p99_ms\":%.1f}\n",
-    connected == 0 ? "true" : "false", slot, delays.size(), missed_presses, percentile(delays, 0.5), percentile(delays, 0.95), percentile(delays, 1),
+    connected == 0 ? "true" : "false", slot, delays.size(), missed_presses, hidden_presses, percentile(delays, 0.5), percentile(delays, 0.95), percentile(delays, 1),
     rumbled ? "true" : "false", frame_count, seconds > 0 ? static_cast<double>(frame_count - 1) / seconds : 0.0,
     missing_frames.load(), percentile(gaps, 0.5), percentile(gaps, 0.99)
   );
