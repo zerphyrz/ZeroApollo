@@ -85,9 +85,10 @@ def stream():
         return {"launched": False, "error": launch}
     if len(sys.argv) <= 5:
         return {"launched": True}
+    log = open(os.path.join(os.path.dirname(sys.argv[5]), "tablet-stream.log"), "a")
     client = subprocess.run([sys.argv[5], address, value(info, "appversion"), value(info, "GfeVersion"),
                              value(launch, "sessionUrl0"), value(info, "ServerCodecModeSupport"), input_key, "1"],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=120)
+                            stdout=subprocess.PIPE, stderr=log, text=True, timeout=120)
     result = json.loads(client.stdout) if client.stdout else {"exit_code": client.returncode}
     request("cancel", https=True)
     return {"launched": True, **result}

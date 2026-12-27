@@ -143,6 +143,7 @@ Check 'the host never restarted' { (Get-Process zeroapollo-host).StartTime -lt $
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', 'Windows Error Reporting'; StartTime = (Get-Date).AddMinutes(-15) } -ErrorAction SilentlyContinue |
     Where-Object Message -match 'zeroapollo' | Select-Object -Last 4 | ForEach-Object { Write-Host $_.Message }
 Copy-Item "$Root\config\sunshine.log*" $Results
+Copy-Item (Join-Path (Split-Path $TabletStream) 'tablet-stream.log') $Results
 Check 'the tablet is listed' { (Request @('-b', $Cookies, 'https://localhost:47990/api/clients/list')) -match 'Tablet' }
 $info = Request @("http://${ip}:47989/serverinfo?uniqueid=0123456789ABCDEF")
 Write-Host $info

@@ -196,11 +196,22 @@ int main(int argc, char **argv) {
       std::vector<steady::time_point> sent(presses);
       std::vector<steady::time_point> seen(presses);
       std::atomic<bool> playing {true};
+      std::vector<std::string> history;  // Every change a game sees, to explain missed presses
+      const auto start = steady::now();
       std::thread game {[&]() {
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+        std::string last;
         while (playing) {
           XINPUT_STATE state {};
-          if (get_state(slot, &state) == ERROR_SUCCESS) {
+          const auto result = get_state(slot, &state);
+          char line[96];
+          snprintf(line, sizeof(line), "result %lu packet %lu buttons %04x stick %d", result, state.dwPacketNumber, state.Gamepad.wButtons, state.Gamepad.sThumbLX);
+          if (last != line) {
+            last = line;
+            snprintf(line, sizeof(line), "%.0f ms: ", milliseconds(steady::now() - start));
+            history.push_back(line + last);
+          }
+          if (result == ERROR_SUCCESS) {
             const auto now = steady::now();
             const int press = (state.Gamepad.sThumbLX - 1000) / 200;
             if (press >= 0 && press < presses && state.Gamepad.sThumbLX == position(press) && seen[press] == steady::time_point {} && state.Gamepad.wButtons == (press % 2 ? 0 : XINPUT_GAMEPAD_A)) {
@@ -221,8 +232,20 @@ int main(int argc, char **argv) {
       for (int press = 0; press < presses; ++press) {
         if (seen[press] == steady::time_point {}) {
           ++missed_presses;
+          fprintf(stderr, "missed %d ", press);
         } else {
           delays.push_back(milliseconds(seen[press] - sent[press]));
+        }
+      }
+
+      if (missed_presses) {
+        wchar_t title[128] {};
+        wchar_t name[128] {};
+        GetWindowTextW(GetForegroundWindow(), title, 128);
+        GetClassNameW(GetForegroundWindow(), name, 128);
+        fprintf(stderr, "\nIn front: %ls (%ls)\n", title, name);
+        for (const auto &line : history) {
+          fprintf(stderr, "%s\n", line.c_str());
         }
       }
 
