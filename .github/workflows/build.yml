@@ -130,6 +130,7 @@ jobs:
           path: tablet
 
       - name: Install, stream, uninstall
+        timeout-minutes: 12
         shell: powershell
         run: |
           python -m pip install --quiet cryptography

@@ -16,6 +16,7 @@ $null = New-Item -ItemType Directory -Force $Results
 $Results = (Resolve-Path $Results).Path
 $Root = "$env:ProgramFiles\ZeroApollo"
 $Failures = 0
+$null = Start-Transcript (Join-Path $Results 'test.log')
 
 function Check([string]$Name, [scriptblock]$Test) {
     try { $ok = & $Test; $detail = '' } catch { $ok = $false; $detail = " ($($_.Exception.Message))" }
@@ -139,8 +140,8 @@ Check 'announced over mDNS' { Wait-Until { (Get-Content "$Root\config\sunshine.l
 Check 'announced again after joining a network' {
     # A second address looks the same to Windows as joining a hotspot
     $before = ([regex]::Matches((Get-Content "$Root\config\sunshine.log" -Raw), 'Registered ZeroApollo mDNS service')).Count
-    $alias = (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).InterfaceIndex
-    $null = New-NetIPAddress -InterfaceIndex $alias -IPAddress 192.168.43.77 -PrefixLength 24 -SkipAsSource $true
+    # On the loopback interface, because a fixed address on the real one would cut this machine off
+    $null = New-NetIPAddress -InterfaceIndex (Get-NetIPInterface -AddressFamily IPv4 | Where-Object InterfaceAlias -like 'Loopback*').InterfaceIndex -IPAddress 192.168.43.77 -PrefixLength 24
     $again = Wait-Until { ([regex]::Matches((Get-Content "$Root\config\sunshine.log" -Raw), 'Registered ZeroApollo mDNS service')).Count -gt $before } 30
     $again -and ((Request @('http://192.168.43.77:47989/serverinfo?uniqueid=0123456789ABCDEF')) -match '<state>')
 }
