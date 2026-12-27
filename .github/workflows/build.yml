@@ -8,8 +8,77 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  probe:
+  build:
     runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
     steps:
-      - run: echo hello
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          path-type: inherit
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-cppwinrt
+            mingw-w64-ucrt-x86_64-curl-winssl
+            mingw-w64-ucrt-x86_64-MinHook
+            mingw-w64-ucrt-x86_64-miniupnpc
+            mingw-w64-ucrt-x86_64-nlohmann-json
+            mingw-w64-ucrt-x86_64-nsis
+            mingw-w64-ucrt-x86_64-onevpl
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-opus
+            mingw-w64-ucrt-x86_64-toolchain
+
+      - name: Compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-${{ github.run_id }}
+          restore-keys: ccache-
+
+      - name: Configure
+        run: |
+          export CCACHE_DIR="$(cygpath -m "$GITHUB_WORKSPACE")/.ccache"
+          cmake -B build -G Ninja -S . \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: |
+          export CCACHE_DIR="$(cygpath -m "$GITHUB_WORKSPACE")/.ccache"
+          ninja -C build
+
+      - name: Package
+        run: |
+          mkdir -p artifacts
+          (cd build && cpack -G NSIS --config ./CPackConfig.cmake --verbose)
+          cp build/cpack_artifacts/*.exe artifacts/
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZeroApollo-Setup
+          path: artifacts/*
+          if-no-files-found: error
