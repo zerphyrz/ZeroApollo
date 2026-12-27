@@ -121,7 +121,7 @@ int main(int argc, char **argv) {
   }
   timeBeginPeriod(1);
   // A tablet is a separate machine, so don't let the encoder on this one slow it down
-  SetPriorityClass(GetCurrentProcess(), REALTIME_PRIORITY_CLASS);
+  SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
 
   SERVER_INFORMATION server;
   LiInitializeServerInformation(&server);
@@ -197,6 +197,7 @@ int main(int argc, char **argv) {
       std::vector<steady::time_point> seen(presses);
       std::atomic<bool> playing {true};
       std::thread game {[&]() {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
         while (playing) {
           XINPUT_STATE state {};
           if (get_state(slot, &state) == ERROR_SUCCESS) {

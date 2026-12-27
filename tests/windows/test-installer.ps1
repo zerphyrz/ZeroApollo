@@ -120,21 +120,29 @@ Check 'setup needs a login' { (Request @('-H', 'Content-Type: application/json',
 
 $otp = Post '/api/otp' @{ passphrase = 'abcd1234'; deviceName = 'Tablet' }
 Check 'pairing code uses the network address' { ($otp | ConvertFrom-Json).ip -eq $ip }
+$testStart = Get-Date
 $tablet = & python "$PSScriptRoot\tablet.py" $ip 47989 ($otp | ConvertFrom-Json).otp abcd1234 $TabletStream
 Write-Host $tablet
 $tablet = $tablet | ConvertFrom-Json
 Check 'a tablet pairs with the code' { $tablet.code_accepted -and $tablet.paired }
 Check 'the tablet may use controllers' { $tablet.permissions -band 0x100 }
 Check 'the tablet sees the apps' { $tablet.apps -contains 'Desktop' }
-Check 'the tablet can start the desktop' { $tablet.launched }
-$stream = $tablet.stream
-Check 'the desktop streams to the tablet' { $stream.connected -and $stream.frames -gt 100 }
-if ($hasXbox) {
-    Check "a PlayStation controller on the tablet works in a game without Steam" { $stream.slot -ge 0 -and $stream.presses -gt 0 }
-    Check 'no button press is lost' { $stream.presses -gt 0 -and $stream.missed_presses -eq 0 }
-    Check 'buttons arrive within a frame (16 ms)' { $stream.delay_median_ms -ge 0 -and $stream.delay_median_ms -lt 16 }
-    Check 'games can rumble the controller' { $stream.rumble }
+$round = 0
+foreach ($stream in $tablet.streams) {
+    $round++
+    Write-Host "Stream ${round}: $($stream | ConvertTo-Json -Compress)"
+    Check "$round. the desktop streams to the tablet" { $stream.launched -and $stream.connected -and $stream.frames -gt 100 }
+    if ($hasXbox) {
+        Check "$round. a PlayStation controller on the tablet works in a game without Steam" { $stream.slot -ge 0 -and $stream.presses -gt 0 }
+        Check "$round. no button press is lost" { $stream.presses -gt 0 -and $stream.missed_presses -eq 0 }
+        Check "$round. buttons arrive within a frame (16 ms)" { $stream.delay_median_ms -ge 0 -and $stream.delay_median_ms -lt 16 }
+        Check "$round. games can rumble the controller" { $stream.rumble }
+    }
 }
+Check 'the host never restarted' { (Get-Process zeroapollo-host).StartTime -lt $testStart }
+Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', 'Windows Error Reporting'; StartTime = (Get-Date).AddMinutes(-15) } -ErrorAction SilentlyContinue |
+    Where-Object Message -match 'zeroapollo' | Select-Object -Last 4 | ForEach-Object { Write-Host $_.Message }
+Copy-Item "$Root\config\sunshine.log*" $Results
 Check 'the tablet is listed' { (Request @('-b', $Cookies, 'https://localhost:47990/api/clients/list')) -match 'Tablet' }
 $info = Request @("http://${ip}:47989/serverinfo?uniqueid=0123456789ABCDEF")
 Write-Host $info

@@ -2,7 +2,7 @@
 
 Usage: tablet.py <address> <http port> <code> <passphrase> [tablet-stream.exe]. Prints a line of JSON.
 """
-import datetime, hashlib, http.client, json, os, re, ssl, subprocess, sys, tempfile
+import datetime, hashlib, http.client, json, os, re, ssl, subprocess, sys, tempfile, time
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -76,26 +76,36 @@ info = request("serverinfo", https=True)
 apps = request("applist", https=True)
 titles = re.findall("<AppTitle>(.*?)</AppTitle>", apps)
 desktop = re.search(r"<App>(?:(?!</App>).)*?<AppTitle>Desktop</AppTitle>.*?</App>", apps, re.S)
-input_key = os.urandom(16).hex()
-launch = request("launch", https=True, appid=value(desktop.group(0), "ID"), mode="1280x720x60", sops=0,
-                 rikey=input_key, rikeyid=1, corever=1, localAudioPlayMode=0, surroundAudioInfo=196610, gcmap=1
-                 ) if desktop else "no desktop app"
-launched = "<gamesession>1</gamesession>" in launch and 'status_code="200"' in launch
 
-stream = None
-if launched and len(sys.argv) > 5:
+def stream():
+    input_key = os.urandom(16).hex()
+    launch = request("launch", https=True, appid=value(desktop.group(0), "ID"), mode="1280x720x60", sops=0,
+                     rikey=input_key, rikeyid=1, corever=1, localAudioPlayMode=0, surroundAudioInfo=196610, gcmap=1)
+    if "<gamesession>1</gamesession>" not in launch:
+        return {"launched": False, "error": launch}
+    if len(sys.argv) <= 5:
+        return {"launched": True}
     client = subprocess.run([sys.argv[5], address, value(info, "appversion"), value(info, "GfeVersion"),
                              value(launch, "sessionUrl0"), value(info, "ServerCodecModeSupport"), input_key, "1"],
-                            stdout=subprocess.PIPE, text=True, timeout=120)
-    stream = json.loads(client.stdout) if client.stdout else {"exit_code": client.returncode}
-request("cancel", https=True)
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=120)
+    result = json.loads(client.stdout) if client.stdout else {"exit_code": client.returncode}
+    request("cancel", https=True)
+    return {"launched": True, **result}
+
+
+# Connect again after disconnecting, too
+streams = []
+for _ in range(3):
+    try:
+        streams.append(stream())
+    except (OSError, SystemExit, ValueError, subprocess.TimeoutExpired) as error:
+        streams.append({"launched": False, "error": repr(error)})
+    time.sleep(3)
 
 print(json.dumps({
     "code_accepted": code_accepted,
     "paired": paired and value(info, "PairStatus") == "1",
     "permissions": int(value(info, "Permission")),
     "apps": titles,
-    "launched": launched,
-    "stream": stream,
-    "launch": launch,
+    "streams": streams,
 }))
