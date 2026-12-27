@@ -30,14 +30,14 @@ function Wait-Until([scriptblock]$Test, [int]$Seconds = 60) {
     return $false
 }
 
-function Curl([string[]]$Arguments) {
+function Request([string[]]$Arguments) {
     return (& curl.exe -sk --max-time 120 @Arguments) -join "`n"
 }
 
 function Post([string]$Path, $Body) {
     $file = Join-Path $env:TEMP 'body.json'
     [IO.File]::WriteAllText($file, ($Body | ConvertTo-Json -Compress))
-    return Curl @('-b', $Cookies, '-c', $Cookies, '-H', 'Content-Type: application/json', '--data-binary', "@$file", "https://localhost:47990$Path")
+    return Request @('-b', $Cookies, '-c', $Cookies, '-H', 'Content-Type: application/json', '--data-binary', "@$file", "https://localhost:47990$Path")
 }
 
 function Get-Wcm {
@@ -85,10 +85,10 @@ Check 'blocking firewall rule is gone' {
 Check 'private keys are closed to normal users' { -not ((& icacls "$Root\config\credentials") -match 'Users:.*\((F|M|W)\)') }
 
 Write-Host '--- Host'
-Check 'web UI comes up' { Wait-Until { (Curl @('-o', 'NUL', '-w', '%{http_code}', 'https://localhost:47990/welcome')) -eq '200' } 90 }
+Check 'web UI comes up' { Wait-Until { (Request @('-o', 'NUL', '-w', '%{http_code}', 'https://localhost:47990/welcome')) -eq '200' } 90 }
 
 $ip = (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).IPv4Address.IPAddress | Select-Object -First 1
-Check "other devices can't claim the PC before setup" { (Curl @('-o', 'NUL', '-w', '%{http_code}', "https://${ip}:47990/welcome")) -eq '403' }
+Check "other devices can't claim the PC before setup" { (Request @('-o', 'NUL', '-w', '%{http_code}', "https://${ip}:47990/welcome")) -eq '403' }
 
 $window = Start-Process "$Root\ZeroApollo.exe" -PassThru
 Start-Sleep -Seconds 12
@@ -98,7 +98,7 @@ Check 'window stays open' { -not $window.HasExited }
 Check 'create account' { (Post '/api/password' @{ newUsername = 'zero'; newPassword = 'test-only'; confirmNewPassword = 'test-only' }) -match '"status":true' }
 $null = Post '/api/login' @{ username = 'zero'; password = 'test-only' }
 
-$live = Curl @('-b', $Cookies, 'https://localhost:47990/api/status')
+$live = Request @('-b', $Cookies, 'https://localhost:47990/api/status')
 Write-Host $live
 $live = $live | ConvertFrom-Json
 Check 'status lists the network' { $live.networks[0].ip -eq $ip }
@@ -112,7 +112,7 @@ Check 'a game sees the virtual controller (XInput)' { ($test | ConvertFrom-Json)
 $fix = Post '/api/setup' @{ action = 'Repair' }
 Write-Host $fix
 Check 'Fix button works' { $r = $fix | ConvertFrom-Json; $r.status -and -not $r.problems.Count -and -not @($r.checks | Where-Object { -not $_.ok }) }
-Check 'setup needs a login' { (Curl @('-H', 'Content-Type: application/json', '-d', '{"action":"Repair"}', 'https://localhost:47990/api/setup')) -match 'Unauthorized' }
+Check 'setup needs a login' { (Request @('-H', 'Content-Type: application/json', '-d', '{"action":"Repair"}', 'https://localhost:47990/api/setup')) -match 'Unauthorized' }
 
 $otp = Post '/api/otp' @{ passphrase = 'abcd1234'; deviceName = 'Tablet' }
 Check 'pairing code uses the network address' { ($otp | ConvertFrom-Json).ip -eq $ip }
@@ -129,8 +129,8 @@ Check "a PlayStation controller on the tablet works in a game without Steam" { $
 Check 'no button press is lost' { $stream.presses -gt 0 -and $stream.missed_presses -eq 0 }
 Check 'buttons arrive within a frame (16 ms)' { $stream.delay_median_ms -ge 0 -and $stream.delay_median_ms -lt 16 }
 Check 'games can rumble the controller' { $stream.rumble }
-Check 'the tablet is listed' { (Curl @('-b', $Cookies, 'https://localhost:47990/api/clients/list')) -match 'Tablet' }
-$info = Curl @("http://${ip}:47989/serverinfo?uniqueid=0123456789ABCDEF")
+Check 'the tablet is listed' { (Request @('-b', $Cookies, 'https://localhost:47990/api/clients/list')) -match 'Tablet' }
+$info = Request @("http://${ip}:47989/serverinfo?uniqueid=0123456789ABCDEF")
 Write-Host $info
 Check 'answers a tablet on the network address' { $info -match '<state>' }
 
@@ -142,7 +142,7 @@ Check 'announced again after joining a network' {
     $alias = (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).InterfaceIndex
     $null = New-NetIPAddress -InterfaceIndex $alias -IPAddress 192.168.43.77 -PrefixLength 24 -SkipAsSource $true
     $again = Wait-Until { ([regex]::Matches((Get-Content "$Root\config\sunshine.log" -Raw), 'Registered ZeroApollo mDNS service')).Count -gt $before } 30
-    $again -and ((Curl @('http://192.168.43.77:47989/serverinfo?uniqueid=0123456789ABCDEF')) -match '<state>')
+    $again -and ((Request @('http://192.168.43.77:47989/serverinfo?uniqueid=0123456789ABCDEF')) -match '<state>')
 }
 Remove-NetIPAddress -IPAddress 192.168.43.77 -Confirm:$false -ErrorAction SilentlyContinue
 
@@ -153,7 +153,7 @@ Copy-Item "$Root\config\sunshine.log" (Join-Path $Results 'host.log') -ErrorActi
 Write-Host '--- Update over the running version'
 $setup = Start-Process $Installer '/S' -PassThru -Wait
 Check 'update succeeds' { $setup.ExitCode -eq 0 }
-Check 'update keeps the account' { Wait-Until { (Curl @('-o', 'NUL', '-w', '%{http_code}', 'https://localhost:47990/login')) -eq '200' } 90 }
+Check 'update keeps the account' { Wait-Until { (Request @('-o', 'NUL', '-w', '%{http_code}', 'https://localhost:47990/login')) -eq '200' } 90 }
 
 Write-Host '--- Uninstall'
 $null = Start-Process "$Root\uninstall.exe" "/S _?=$Root" -PassThru -Wait
