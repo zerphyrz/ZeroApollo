@@ -106,9 +106,11 @@ Check 'status lists the network' { $live.networks[0].ip -eq $ip }
 Check 'host has a controller driver' { $live.controller }
 Check 'host has a virtual display' { $live.vdisplay }
 
-$test = Post '/api/controller-test' @{}
-Write-Host $test
-Check 'a game sees the virtual controller (XInput)' { ($test | ConvertFrom-Json).status }
+$controller = Post '/api/controller-test' @{}
+Write-Host $controller
+Check 'a game sees the virtual controller (XInput)' { ($controller | ConvertFrom-Json).status }
+Write-Host "Xbox 360 driver files: $(Get-ChildItem "$env:SystemRoot\INF\xusb2*.inf" | ForEach-Object Name)"
+Write-Host ((& pnputil.exe /enum-devices /deviceid 'USB\VID_045E&PID_028E' /drivers) -join "`n")
 
 $fix = Post '/api/setup' @{ action = 'Repair' }
 Write-Host $fix
@@ -141,7 +143,7 @@ Check 'announced again after joining a network' {
     # A second address looks the same to Windows as joining a hotspot
     $before = ([regex]::Matches((Get-Content "$Root\config\sunshine.log" -Raw), 'Registered ZeroApollo mDNS service')).Count
     # On the loopback interface, because a fixed address on the real one would cut this machine off
-    $null = New-NetIPAddress -InterfaceIndex (Get-NetIPInterface -AddressFamily IPv4 | Where-Object InterfaceAlias -like 'Loopback*').InterfaceIndex -IPAddress 192.168.43.77 -PrefixLength 24
+    $null = New-NetIPAddress -InterfaceIndex (Get-NetIPInterface -AddressFamily IPv4 | Where-Object InterfaceAlias -like 'Loopback*').InterfaceIndex -IPAddress 192.168.43.77 -PrefixLength 24 -PolicyStore ActiveStore
     $again = Wait-Until { ([regex]::Matches((Get-Content "$Root\config\sunshine.log" -Raw), 'Registered ZeroApollo mDNS service')).Count -gt $before } 30
     $again -and ((Request @('http://192.168.43.77:47989/serverinfo?uniqueid=0123456789ABCDEF')) -match '<state>')
 }

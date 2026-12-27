@@ -115,7 +115,7 @@ jobs:
       fail-fast: false
       matrix:
         # Not windows-2022: the ViGEmBus installer refuses that version of Windows Server
-        os: [windows-2025]
+        os: [windows-2025, windows-11-arm]
     steps:
       - uses: actions/checkout@v4
 

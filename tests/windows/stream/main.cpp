@@ -30,6 +30,11 @@ using namespace std::literals;
 using steady = std::chrono::steady_clock;
 
 namespace {
+  // Loaded like games do. Linking would need the XInput 1.3 of the old DirectX runtime.
+  const auto xinput = LoadLibraryW(L"xinput1_4.dll");
+  const auto get_state = reinterpret_cast<decltype(&XInputGetState)>(reinterpret_cast<void *>(GetProcAddress(xinput, "XInputGetState")));
+  const auto set_state = reinterpret_cast<decltype(&XInputSetState)>(reinterpret_cast<void *>(GetProcAddress(xinput, "XInputSetState")));
+
   std::mutex frames_mutex;
   std::vector<steady::time_point> frames;
   std::atomic<int> last_frame {0};
@@ -85,7 +90,7 @@ namespace {
   int find_pad(WORD buttons) {
     for (DWORD slot = 0; slot < XUSER_MAX_COUNT; ++slot) {
       XINPUT_STATE state {};
-      if (XInputGetState(slot, &state) == ERROR_SUCCESS && state.Gamepad.wButtons == buttons) {
+      if (get_state(slot, &state) == ERROR_SUCCESS && state.Gamepad.wButtons == buttons) {
         return static_cast<int>(slot);
       }
     }
@@ -109,6 +114,10 @@ int main(int argc, char **argv) {
   if (argc != 8) {
     fprintf(stderr, "Usage: tablet-stream <address> <app version> <gfe version> <session url> <codec support> <key> <key id>\n");
     return 2;
+  }
+  if (!get_state || !set_state) {
+    fprintf(stderr, "No XInput on this PC\n");
+    return 3;
   }
   timeBeginPeriod(1);
 
@@ -185,7 +194,7 @@ int main(int argc, char **argv) {
         bool seen = false;
         while (!seen && steady::now() < sent + 500ms) {
           XINPUT_STATE state {};
-          seen = XInputGetState(slot, &state) == ERROR_SUCCESS && (state.Gamepad.wButtons == (down ? XINPUT_GAMEPAD_A : 0)) && state.Gamepad.sThumbLX == (down ? 20000 : 0);
+          seen = get_state(slot, &state) == ERROR_SUCCESS && (state.Gamepad.wButtons == (down ? XINPUT_GAMEPAD_A : 0)) && state.Gamepad.sThumbLX == (down ? 20000 : 0);
           if (!seen) {
             std::this_thread::sleep_for(200us);
           }
@@ -199,12 +208,12 @@ int main(int argc, char **argv) {
       }
 
       XINPUT_VIBRATION vibration {40000, 40000};
-      XInputSetState(slot, &vibration);
+      set_state(slot, &vibration);
       for (int i = 0; i < 40 && !rumbled; ++i) {
         std::this_thread::sleep_for(50ms);
       }
       vibration = {};
-      XInputSetState(slot, &vibration);
+      set_state(slot, &vibration);
     }
 
     std::lock_guard lock {frames_mutex};
