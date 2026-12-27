@@ -1,63 +1,38 @@
 # windows specific packaging
-install(TARGETS sunshine RUNTIME DESTINATION "." COMPONENT application)
+#
+# `cmake --install` creates the complete program folder, packaging/windows/ZeroApollo.nsi turns it into a
+# single installer. The controller driver is embedded, nothing is downloaded on the user's PC.
+install(TARGETS sunshine RUNTIME DESTINATION ".")
+install(TARGETS zeroapollo RUNTIME DESTINATION ".")
+install(FILES "${WEBVIEW2_LOADER}" DESTINATION ".")
 
 # Hardening: include zlib1.dll (loaded via LoadLibrary() in openssl's libcrypto.a)
-install(FILES "${ZLIB}" DESTINATION "." COMPONENT application)
+install(FILES "${ZLIB}" DESTINATION ".")
 
-# ViGEmBus installer
-set(VIGEMBUS_INSTALLER "${CMAKE_BINARY_DIR}/vigembus_installer.exe")
+# Virtual controller driver
+set(VIGEMBUS_INSTALLER "${CMAKE_BINARY_DIR}/ViGEmBus.exe")
 file(DOWNLOAD
-        "https://github.com/nefarius/ViGEmBus/releases/download/v1.21.442.0/ViGEmBus_1.21.442_x64_x86_arm64.exe"
+        "https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe"
         ${VIGEMBUS_INSTALLER}
-        SHOW_PROGRESS
-        EXPECTED_HASH SHA256=155c50f1eec07bdc28d2f61a3e3c2c6c132fee7328412de224695f89143316bc
+        EXPECTED_HASH SHA256=89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a
         TIMEOUT 60
 )
-install(FILES ${VIGEMBUS_INSTALLER}
-        DESTINATION "scripts"
-        RENAME "vigembus_installer.exe"
-        COMPONENT gamepad)
+install(FILES ${VIGEMBUS_INSTALLER} DESTINATION "drivers/vigembus")
 
-# Adding tools
-install(TARGETS dxgi-info RUNTIME DESTINATION "tools" COMPONENT dxgi)
-install(TARGETS audio-info RUNTIME DESTINATION "tools" COMPONENT audio)
+# Virtual display driver
+install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/drivers/sudovda" DESTINATION "drivers")
 
-# Mandatory tools
-install(TARGETS sunshinesvc RUNTIME DESTINATION "tools" COMPONENT application)
+# Tools
+install(TARGETS dxgi-info audio-info sunshinesvc RUNTIME DESTINATION "tools")
 
-# Drivers
-install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/drivers/sudovda"
-        DESTINATION "drivers"
-        COMPONENT sudovda)
+# Windows setup, used by the installer and by the "Fix" button
+install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/scripts/" DESTINATION "scripts")
 
-# Mandatory scripts
-install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/service/"
-        DESTINATION "scripts"
-        COMPONENT assets)
-install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/migration/"
-        DESTINATION "scripts"
-        COMPONENT assets)
-install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/path/"
-        DESTINATION "scripts"
-        COMPONENT assets)
-
-# Configurable options for the service
-install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/autostart/"
-        DESTINATION "scripts"
-        COMPONENT autostart)
-
-# scripts
-install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/firewall/"
-        DESTINATION "scripts"
-        COMPONENT firewall)
-install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/gamepad/"
-        DESTINATION "scripts"
-        COMPONENT gamepad)
+install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_SOURCE_DIR}/NOTICE" DESTINATION ".")
 
 # Sunshine assets
 install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/assets/"
-        DESTINATION "${SUNSHINE_ASSETS_DIR}"
-        COMPONENT assets)
+        DESTINATION "${SUNSHINE_ASSETS_DIR}")
 
 # copy assets (excluding shaders) to build directory, for running without install
 file(COPY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/assets/"
@@ -69,58 +44,16 @@ cmake_path(CONVERT "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/assets/shaders"
 cmake_path(CONVERT "${CMAKE_BINARY_DIR}/assets/shaders" TO_NATIVE_PATH_LIST shaders_in_build_dest_native)
 execute_process(COMMAND cmd.exe /c mklink /J "${shaders_in_build_dest_native}" "${shaders_in_build_src_native}")
 
-set(CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}\\\\apollo.ico")
-
-# The name of the directory that will be created in C:/Program files/
-set(CPACK_PACKAGE_INSTALL_DIRECTORY "${CPACK_PACKAGE_NAME}")
-
-# Setting components groups and dependencies
-set(CPACK_COMPONENT_GROUP_CORE_EXPANDED true)
-
-# sunshine binary
-set(CPACK_COMPONENT_APPLICATION_DISPLAY_NAME "${CMAKE_PROJECT_NAME}")
-set(CPACK_COMPONENT_APPLICATION_DESCRIPTION "${CMAKE_PROJECT_NAME} main application and required components.")
-set(CPACK_COMPONENT_APPLICATION_GROUP "Core")
-set(CPACK_COMPONENT_APPLICATION_REQUIRED true)
-set(CPACK_COMPONENT_APPLICATION_DEPENDS assets)
-
-# service auto-start script
-set(CPACK_COMPONENT_AUTOSTART_DISPLAY_NAME "Launch on Startup")
-set(CPACK_COMPONENT_AUTOSTART_DESCRIPTION "If enabled, launches Apollo automatically on system startup.")
-set(CPACK_COMPONENT_AUTOSTART_GROUP "Core")
-
-# assets
-set(CPACK_COMPONENT_ASSETS_DISPLAY_NAME "Required Assets")
-set(CPACK_COMPONENT_ASSETS_DESCRIPTION "Shaders, default box art, and web UI.")
-set(CPACK_COMPONENT_ASSETS_GROUP "Core")
-set(CPACK_COMPONENT_ASSETS_REQUIRED true)
-
-# drivers
-set(CPACK_COMPONENT_SUDOVDA_DISPLAY_NAME "SudoVDA")
-set(CPACK_COMPONENT_SUDOVDA_DESCRIPTION "Driver required for Virtual Display to function.")
-set(CPACK_COMPONENT_SUDOVDA_GROUP "Drivers")
-set(CPACK_COMPONENT_SUDOVDA_REQUIRED true)
-
-# audio tool
-set(CPACK_COMPONENT_AUDIO_DISPLAY_NAME "audio-info")
-set(CPACK_COMPONENT_AUDIO_DESCRIPTION "CLI tool providing information about sound devices.")
-set(CPACK_COMPONENT_AUDIO_GROUP "Tools")
-
-# display tool
-set(CPACK_COMPONENT_DXGI_DISPLAY_NAME "dxgi-info")
-set(CPACK_COMPONENT_DXGI_DESCRIPTION "CLI tool providing information about graphics cards and displays.")
-set(CPACK_COMPONENT_DXGI_GROUP "Tools")
-
-# firewall scripts
-set(CPACK_COMPONENT_FIREWALL_DISPLAY_NAME "Add Firewall Exclusions")
-set(CPACK_COMPONENT_FIREWALL_DESCRIPTION "Scripts to enable or disable firewall rules.")
-set(CPACK_COMPONENT_FIREWALL_GROUP "Scripts")
-
-# gamepad scripts
-set(CPACK_COMPONENT_GAMEPAD_DISPLAY_NAME "Virtual Gamepad")
-set(CPACK_COMPONENT_GAMEPAD_DESCRIPTION "Scripts to install and uninstall Virtual Gamepad.")
-set(CPACK_COMPONENT_GAMEPAD_GROUP "Scripts")
-
-# include specific packaging
-include(${CMAKE_MODULE_PATH}/packaging/windows_nsis.cmake)
-include(${CMAKE_MODULE_PATH}/packaging/windows_wix.cmake)
+find_program(MAKENSIS makensis)
+if(MAKENSIS)
+    set(ZEROAPOLLO_STAGE "${CMAKE_BINARY_DIR}/stage")
+    set(ZEROAPOLLO_VERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}")
+    add_custom_target(installer
+            COMMAND "${CMAKE_COMMAND}" -E rm -rf "${ZEROAPOLLO_STAGE}"
+            COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}" --prefix "${ZEROAPOLLO_STAGE}" --strip
+            COMMAND "${MAKENSIS}" -V3 "-DSTAGE=${ZEROAPOLLO_STAGE}" "-DVERSION=${ZEROAPOLLO_VERSION}"
+                    "-DOUTFILE=${CMAKE_BINARY_DIR}/ZeroApollo-Setup-${ZEROAPOLLO_VERSION}.exe"
+                    "${CMAKE_SOURCE_DIR}/packaging/windows/ZeroApollo.nsi"
+            COMMENT "Creating the installer"
+            VERBATIM)
+endif()

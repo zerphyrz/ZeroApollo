@@ -5,6 +5,9 @@ on:
     branches: ['**']
   workflow_dispatch:
 
+env:
+  VERSION: 1.0.0
+
 permissions:
   contents: read
 
@@ -52,12 +55,17 @@ jobs:
 
       - name: Compiler cache
         uses: actions/cache@v4
+        id: ccache
         with:
           path: ${{ github.workspace }}/.ccache
-          key: ccache-${{ github.run_id }}
+          key: ccache-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-
 
       - name: Configure
+        env:
+          BRANCH: ${{ github.ref_name }}
+          BUILD_VERSION: ${{ env.VERSION }}
+          COMMIT: ${{ github.sha }}
         run: |
           export CCACHE_DIR="$(cygpath -m "$GITHUB_WORKSPACE")/.ccache"
           cmake -B build -G Ninja -S . \
@@ -68,17 +76,42 @@ jobs:
       - name: Build
         run: |
           export CCACHE_DIR="$(cygpath -m "$GITHUB_WORKSPACE")/.ccache"
-          ninja -C build
+          ninja -C build -k 0
 
-      - name: Package
-        run: |
-          mkdir -p artifacts
-          (cd build && cpack -G NSIS --config ./CPackConfig.cmake --verbose)
-          cp build/cpack_artifacts/*.exe artifacts/
+      - name: Create the installer
+        run: ninja -C build installer
 
-      - name: Upload installer
+      - name: Upload the installer
         uses: actions/upload-artifact@v4
         with:
           name: ZeroApollo-Setup
-          path: artifacts/*
+          path: build/ZeroApollo-Setup-*.exe
           if-no-files-found: error
+
+  test:
+    name: Install and test (${{ matrix.os }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZeroApollo-Setup
+          path: installer
+
+      - name: Install, stream setup, uninstall
+        shell: powershell
+        run: ./tests/windows/test-installer.ps1 -Installer (Get-Item installer/*.exe).FullName -Results results
+
+      - name: Upload logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: results

@@ -68,7 +68,9 @@ namespace crypto {
     _allow_view      = view | launch,    // If no view permission is granted, disconnect the device upon permission update
     _all_actions     = list | view | launch,
 
-    _default         = view | list,      // Default permissions for new clients
+    // Default permissions for new clients. Every device is approved by the PC owner with a PIN or QR code,
+    // so it can stream and control right away. Only running server commands needs an explicit opt-in.
+    _default         = _all_actions | _all_inputs | clipboard_set | clipboard_read,
     _no              = 0,                // No permissions are granted
     _all             = _all_inputs | _all_opeiations | _all_actions, // All current permissions
   };

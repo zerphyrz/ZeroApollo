@@ -41,7 +41,9 @@
 #include "uuid.h"
 
 #ifdef _WIN32
+  #include "input.h"
   #include "platform/windows/utils.h"
+  #include "platform/windows/zero.h"
 #endif
 
 using namespace std::literals;
@@ -162,6 +164,24 @@ namespace confighttp {
     if (ip_type > http::origin_web_ui_allowed) {
       BOOST_LOG(info) << "Web UI: ["sv << address << "] -- denied"sv;
       response->write(SimpleWeb::StatusCode::client_error_forbidden);
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * @brief Until an account exists, only allow creating it from this PC.
+   *
+   * Otherwise the first person on the same network or hotspot could claim the PC.
+   */
+  bool checkFirstRunOrigin(resp_https_t response, req_https_t request) {
+    if (!config::sunshine.username.empty()) {
+      return checkIPOrigin(response, request);
+    }
+    auto address = net::addr_to_normalized_string(request->remote_endpoint().address());
+    if (net::from_address(address) != net::net_e::PC) {
+      BOOST_LOG(warning) << "First run setup from ["sv << address << "] denied, it must be done on this PC"sv;
+      response->write(SimpleWeb::StatusCode::client_error_forbidden, "Finish the ZeroApollo setup on the PC first.");
       return false;
     }
     return true;
@@ -439,6 +459,9 @@ namespace confighttp {
    * @param request The HTTP request object.
    */
   void getWelcomePage(resp_https_t response, req_https_t request) {
+    if (!checkFirstRunOrigin(response, request)) {
+      return;
+    }
     print_req(request);
 
     if (!config::sunshine.username.empty()) {
@@ -1173,6 +1196,9 @@ namespace confighttp {
    * @api_examples{/api/password| POST| {"currentUsername":"admin","currentPassword":"admin","newUsername":"admin","newPassword":"admin","confirmNewPassword":"admin"}}
    */
   void savePassword(resp_https_t response, req_https_t request) {
+    if (!checkFirstRunOrigin(response, request)) {
+      return;
+    }
     if ((!config::sunshine.username.empty() && !authenticate(response, request)) || !validateContentType(response, request, "application/json"))
       return;
     print_req(request);
@@ -1250,7 +1276,12 @@ namespace confighttp {
 
       std::string deviceName = input_tree.value("deviceName", "");
       output_tree["otp"] = nvhttp::request_otp(passphrase, deviceName);
+#ifdef _WIN32
+      const auto networks = platf::zero::networks();
+      output_tree["ip"] = networks.empty() ? "" : networks.front().ip;
+#else
       output_tree["ip"] = platf::get_local_ip_for_gateway();
+#endif
       output_tree["name"] = config::nvhttp.sunshine_name;
       output_tree["status"] = true;
       output_tree["message"] = "OTP created, effective within 3 minutes.";
@@ -1501,6 +1532,101 @@ namespace confighttp {
     }
   }
 
+#ifdef _WIN32
+  /**
+   * @brief Get the live connection status for the home page.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/status| GET| null}
+   */
+  void getStatus(resp_https_t response, req_https_t request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    nlohmann::json networks = nlohmann::json::array();
+    for (const auto &network : platf::zero::networks()) {
+      networks.push_back({
+        {"name", network.name},
+        {"adapter", network.adapter},
+        {"type", network.type},
+        {"ip", network.ip},
+        {"gateway", network.gateway},
+        {"virtual", network.is_virtual},
+      });
+    }
+
+    nlohmann::json output_tree;
+    output_tree["status"] = true;
+    output_tree["version"] = PROJECT_VERSION;
+    output_tree["name"] = config::nvhttp.sunshine_name;
+    output_tree["port"] = net::map_port(nvhttp::PORT_HTTP);
+    output_tree["networks"] = networks;
+    output_tree["controller"] = !input::probe_gamepads();
+    output_tree["vdisplay"] = proc::vDisplayDriverStatus == VDISPLAY::DRIVER_STATUS::OK;
+    send_response(response, output_tree);
+  }
+
+  /**
+   * @brief Check or repair the Windows settings that streaming depends on.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/setup| POST| {"action":"Status"}}
+   */
+  void windowsSetup(resp_https_t response, req_https_t request) {
+    if (!validateContentType(response, request, "application/json") || !authenticate(response, request)) {
+      return;
+    }
+
+    print_req(request);
+
+    std::stringstream ss;
+    ss << request->content.rdbuf();
+    auto input_tree = nlohmann::json::parse(ss.str(), nullptr, false);
+    auto action = input_tree.is_object() ? input_tree.value("action", nlohmann::json {}) : nlohmann::json {};
+    if (action != "Status" && action != "Repair") {
+      bad_request(response, request, "Unknown action");
+      return;
+    }
+
+    // This takes seconds, so don't block the web server with it
+    std::thread([response, request, action = action.get<std::string>()]() {
+      std::string output;
+      auto ok = platf::zero::run_setup(action, output);
+      auto result = nlohmann::json::parse(output, nullptr, false);
+      if (!ok || !result.is_object()) {
+        bad_request(response, request, "The Windows setup script failed. See the logs for details.");
+        return;
+      }
+      result["status"] = true;
+      send_response(response, result);
+    }).detach();
+  }
+
+  /**
+   * @brief Plug in a virtual controller and check that games can see it.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/controller-test| POST| null}
+   */
+  void testController(resp_https_t response, req_https_t request) {
+    if (!validateContentType(response, request, "application/json") || !authenticate(response, request)) {
+      return;
+    }
+
+    print_req(request);
+
+    std::thread([response]() {
+      auto result = platf::zero::test_gamepad();
+      BOOST_LOG(info) << "Controller test: "sv << result.message;
+      send_response(response, {{"status", result.driver && result.xinput}, {"driver", result.driver}, {"xinput", result.xinput}, {"message", result.message}});
+    }).detach();
+  }
+#endif
+
   /**
    * @brief Start the HTTPS server.
    */
@@ -1553,6 +1679,11 @@ namespace confighttp {
     server.resource["^/api/clients/unpair$"]["POST"] = unpair;
     server.resource["^/api/clients/disconnect$"]["POST"] = disconnect;
     server.resource["^/api/covers/upload$"]["POST"] = uploadCover;
+#ifdef _WIN32
+    server.resource["^/api/status$"]["GET"] = getStatus;
+    server.resource["^/api/setup$"]["POST"] = windowsSetup;
+    server.resource["^/api/controller-test$"]["POST"] = testController;
+#endif
     server.resource["^/images/apollo.ico$"]["GET"] = getFaviconImage;
     server.resource["^/images/logo-apollo-45.png$"]["GET"] = getApolloLogoImage;
     server.resource["^/assets\\/.+$"]["GET"] = getNodeModules;

@@ -559,10 +559,16 @@ namespace config {
     500ms,  // key_repeat_delay
     std::chrono::duration<double> {1 / 24.9},  // key_repeat_period
 
+#ifdef _WIN32
+    // Most games only support Xbox controllers (XInput). In automatic mode any client controller with
+    // motion sensors becomes a DualShock 4, which only works in games started through Steam.
+    "x360",  // Default gamepad
+#else
     {
       platf::supported_gamepads(nullptr).front().name.data(),
       platf::supported_gamepads(nullptr).front().name.size(),
     },  // Default gamepad
+#endif
     true,  // back as touchpad click enabled (manual DS4 only)
     true,  // client gamepads with motion events are emulated as DS4
     true,  // client gamepads with touchpads are emulated as DS4
@@ -595,7 +601,7 @@ namespace config {
     47989,  // Base port number
     "ipv4",  // Address family
     platf::appdata().string() + "/sunshine.log",  // log file
-    false,  // notify_pre_releases
+    true,  // keep_awake
     false,  // legacy_ordering
     true,  // system_tray
     {},  // prep commands
@@ -1298,7 +1304,7 @@ namespace config {
     bool_f(vars, "enable_pairing", sunshine.enable_pairing);
     bool_f(vars, "enable_discovery", sunshine.enable_discovery);
     bool_f(vars, "envvar_compatibility_mode", sunshine.envvar_compatibility_mode);
-    bool_f(vars, "notify_pre_releases", sunshine.notify_pre_releases);
+    bool_f(vars, "keep_awake", sunshine.keep_awake);
     bool_f(vars, "legacy_ordering", sunshine.legacy_ordering);
     bool_f(vars, "forward_rumble", input.forward_rumble);
 
@@ -1449,10 +1455,7 @@ namespace config {
 
       // Create empty config file if it does not exist
       if (!fs::exists(sunshine.config_file)) {
-        auto cfg_file = std::ofstream {sunshine.config_file};
-      #ifdef _WIN32
-        cfg_file << "server_cmd = [{\"name\":\"Bubbles\",\"cmd\":\"bubbles.scr\",\"elevated\":false}]\n";
-      #endif
+        std::ofstream {sunshine.config_file};
       }
 
       // Read config file
@@ -1479,7 +1482,7 @@ namespace config {
     // so that service instance will do the work instead.
 
     if (!config_loaded && !shortcut_launch) {
-      BOOST_LOG(fatal) << "To relaunch Apollo successfully, use the shortcut in the Start Menu. Do not run sunshine.exe manually."sv;
+      BOOST_LOG(fatal) << "Open ZeroApollo from the Start Menu instead of running this program directly."sv;
       std::this_thread::sleep_for(10s);
 #else
     if (!config_loaded) {

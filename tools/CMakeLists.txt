@@ -28,3 +28,17 @@ target_link_libraries(sunshinesvc
         wtsapi32
         ${PLATFORM_LIBRARIES})
 target_compile_options(sunshinesvc PRIVATE ${SUNSHINE_COMPILE_OPTIONS})
+set_target_properties(sunshinesvc PROPERTIES OUTPUT_NAME "zeroapollo-service")
+
+# The desktop window
+add_executable(zeroapollo WIN32 zeroapollo.cpp $<TARGET_OBJECTS:sunshine_rc_object>)
+set_target_properties(zeroapollo PROPERTIES CXX_STANDARD 23 OUTPUT_NAME "ZeroApollo")
+target_include_directories(zeroapollo SYSTEM PRIVATE "${WEBVIEW2_INCLUDE_DIR}")
+target_link_libraries(zeroapollo
+        ${CMAKE_THREAD_LIBS_INIT}
+        dwmapi
+        ole32
+        shell32
+        uuid
+        ws2_32)
+target_compile_options(zeroapollo PRIVATE ${SUNSHINE_COMPILE_OPTIONS})

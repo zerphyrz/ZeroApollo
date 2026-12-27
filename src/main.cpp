@@ -26,6 +26,7 @@
 #ifdef _WIN32
   #include "platform/windows/misc.h"
   #include "platform/windows/virtual_display.h"
+  #include "platform/windows/zero.h"
 #endif
 
 #define PROBE_DISPLAY_UUID "38F72B96-B00C-4F21-8B6C-E1BFF1602B0E"
@@ -403,7 +404,7 @@ int main(int argc, char *argv[]) {
     BOOST_LOG(fatal) << "HTTP interface failed to initialize"sv;
 
 #ifdef _WIN32
-    BOOST_LOG(fatal) << "To relaunch Apollo successfully, use the shortcut in the Start Menu. Do not run sunshine.exe manually."sv;
+    BOOST_LOG(fatal) << "Open ZeroApollo from the Start Menu instead of running this program directly."sv;
     std::this_thread::sleep_for(10s);
 #endif
 
@@ -416,6 +417,28 @@ int main(int argc, char *argv[]) {
       mDNS = platf::publish::start();
     }
   });
+
+#ifdef _WIN32
+  platf::zero::export_ui_certificate(config::nvhttp.cert);
+
+  // Windows doesn't reliably announce us on a network that was joined later, like a phone's hotspot
+  std::unique_ptr<platf::deinit_t> network_watch;
+  if (config::sunshine.enable_discovery) {
+    network_watch = platf::zero::on_network_change([&mDNS, &sync_mDNS]() {
+      for (const auto &network : platf::zero::networks()) {
+        BOOST_LOG(info) << "Reachable on "sv << network.name << " at "sv << network.ip;
+      }
+      sync_mDNS.wait();
+      mDNS.reset();
+      mDNS = platf::publish::start();
+    });
+  }
+
+  std::unique_ptr<platf::deinit_t> keep_awake;
+  if (config::sunshine.keep_awake) {
+    keep_awake = platf::zero::keep_awake();
+  }
+#endif
 
   std::unique_ptr<platf::deinit_t> upnp_unmap;
   auto sync_upnp = std::async(std::launch::async, [&upnp_unmap]() {
@@ -434,8 +457,8 @@ int main(int argc, char *argv[]) {
 #ifdef _WIN32
   // If we're using the default port and GameStream is enabled, warn the user
   if (config::sunshine.port == 47989 && is_gamestream_enabled()) {
-    BOOST_LOG(fatal) << "GameStream is still enabled in GeForce Experience! This *will* cause streaming problems with Apollo!"sv;
-    BOOST_LOG(fatal) << "Disable GameStream on the SHIELD tab in GeForce Experience or change the Port setting on the Advanced tab in the Apollo Web UI."sv;
+    BOOST_LOG(fatal) << "GameStream is still enabled in GeForce Experience! This *will* cause streaming problems with ZeroApollo!"sv;
+    BOOST_LOG(fatal) << "Disable GameStream on the SHIELD tab in GeForce Experience or change the Port setting on the Advanced tab in the ZeroApollo settings."sv;
   }
 #endif
 

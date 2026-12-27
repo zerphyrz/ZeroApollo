@@ -4,6 +4,7 @@
  */
 // standard includes
 #include <csignal>
+#include <filesystem>
 #include <format>
 #include <iostream>
 #include <thread>
@@ -27,6 +28,15 @@ extern "C" {
 using namespace std::literals;
 
 void launch_ui(const std::optional<std::string> &path) {
+#ifdef _WIN32
+  // Use the desktop window. It falls back to the default browser by itself if necessary.
+  const auto window = platf::appdata().parent_path() / "ZeroApollo.exe";
+  if (std::filesystem::exists(window)) {
+    const auto window_utf8 = window.u8string();
+    platf::open_url(std::format("\"{}\" \"{}\"", std::string {window_utf8.begin(), window_utf8.end()}, path.value_or("/")));
+    return;
+  }
+#endif
   std::string url = std::format("https://localhost:{}", static_cast<int>(net::map_port(confighttp::PORT_HTTPS)));
   if (path) {
     url += *path;
@@ -137,7 +147,7 @@ namespace service_ctrl {
         return;
       }
 
-      service_handle = OpenServiceA(scm_handle, "ApolloService", service_desired_access);
+      service_handle = OpenServiceA(scm_handle, "ZeroApolloService", service_desired_access);
       if (!service_handle) {
         auto winerr = GetLastError();
         BOOST_LOG(error) << "OpenService() failed: "sv << winerr;
@@ -211,7 +221,7 @@ namespace service_ctrl {
   bool start_service() {
     service_controller sc {SERVICE_QUERY_STATUS | SERVICE_START};
 
-    std::cout << "Starting Sunshine..."sv;
+    std::cout << "Starting ZeroApollo..."sv;
 
     // This operation is asynchronous, so we must wait for it to complete
     if (!sc.start_service()) {

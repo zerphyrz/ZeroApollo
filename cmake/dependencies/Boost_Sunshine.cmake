@@ -78,6 +78,7 @@ if(NOT Boost_FOUND)
                 URL ${BOOST_URL}
                 URL_HASH ${BOOST_HASH}
                 OVERRIDE_FIND_PACKAGE  # requires CMake 3.24+, but we have a macro to handle it for other versions
+                PATCH_COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_DIR}/patch_boost.cmake"
         )
     endif()
 
