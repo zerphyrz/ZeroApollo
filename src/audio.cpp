@@ -90,8 +90,8 @@ namespace audio {
       apply_surround_params(stream, config.customStreamParams);
     }
 
-    // Encoding takes place on this thread
-    platf::adjust_thread_priority(platf::thread_priority_e::high);
+    // Encoding takes place on this thread. It needs little time, but games that use every core must not delay it.
+    platf::adjust_thread_priority(platf::thread_priority_e::critical);
 
     opus_t opus {opus_multistream_encoder_create(
       stream.sampleRate,

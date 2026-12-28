@@ -1668,8 +1668,8 @@ namespace stream {
     audio_packet.rtp.packetType = 97;
     audio_packet.rtp.ssrc = 0;
 
-    // Audio traffic is sent on this thread
-    platf::adjust_thread_priority(platf::thread_priority_e::high);
+    // Audio traffic is sent on this thread. A late packet is audible, so games must not delay it.
+    platf::adjust_thread_priority(platf::thread_priority_e::critical);
 
     while (auto packet = packets->pop()) {
       if (shutdown_event->peek()) {
