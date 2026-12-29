@@ -145,6 +145,7 @@ namespace config {
 
     int max_bitrate;  // Maximum bitrate, sets ceiling in kbps for bitrate requested from client
     double minimum_fps_target;  ///< Lowest framerate that will be used when streaming. Range 0-1000, 0 = half of client's requested framerate.
+    int test_fault_interval;  ///< Only for the streaming test: seconds between simulated capture and encoder faults, 0 = none.
 
     std::string fallback_mode;
     bool isolated_virtual_display_option;

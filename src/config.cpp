@@ -512,6 +512,7 @@ namespace config {
 
     0,  // max_bitrate
     0,  // minimum_fps_target (0 = framerate)
+    0,  // test_fault_interval
 
     "1920x1080x60",  // fallback_mode
     false, // isolated Display
@@ -1211,6 +1212,7 @@ namespace config {
 
     int_f(vars, "max_bitrate", video.max_bitrate);
     double_between_f(vars, "minimum_fps_target", video.minimum_fps_target, {0.0, 1000.0});
+    int_between_f(vars, "test_fault_interval", video.test_fault_interval, {0, 60});
 
     string_f(vars, "fallback_mode", video.fallback_mode);
     bool_f(vars, "isolated_virtual_display_option", video.isolated_virtual_display_option);

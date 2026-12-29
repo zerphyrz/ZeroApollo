@@ -41,6 +41,8 @@ namespace {
   std::atomic<int> missing_frames {0};
   std::atomic<bool> rumbled {false};
   std::atomic<bool> running {true};
+  std::atomic<bool> terminated {false};
+  std::atomic<bool> stopping {false};
 
   int on_frame(PDECODE_UNIT unit) {
     if (last_frame && unit->frameNumber > last_frame + 1) {
@@ -55,6 +57,13 @@ namespace {
   void on_rumble(unsigned short, unsigned short low, unsigned short high) {
     if (low || high) {
       rumbled = true;
+    }
+  }
+
+  void on_terminated(int error) {
+    if (!stopping) {
+      fprintf(stderr, "\nThe host ended the stream: %d\n", error);
+      terminated = true;
     }
   }
 
@@ -152,6 +161,7 @@ int main(int argc, char **argv) {
   LiInitializeConnectionCallbacks(&connection);
   connection.logMessage = on_log;
   connection.rumble = on_rumble;
+  connection.connectionTerminated = on_terminated;
   DECODER_RENDERER_CALLBACKS video;
   LiInitializeVideoCallbacks(&video);
   video.submitDecodeUnit = on_frame;
@@ -278,14 +288,15 @@ int main(int argc, char **argv) {
     }
   }
 
+  stopping = true;
   running = false;
   picture.join();
   printf(
     "{\"connected\":%s,\"slot\":%d,\"presses\":%zu,\"missed_presses\":%d,\"hidden_presses\":%d,\"delay_median_ms\":%.1f,\"delay_p95_ms\":%.1f,\"delay_max_ms\":%.1f,\"rumble\":%s,"
-    "\"frames\":%zu,\"fps\":%.1f,\"missing_frames\":%d,\"gap_median_ms\":%.1f,\"gap_p99_ms\":%.1f}\n",
+    "\"frames\":%zu,\"fps\":%.1f,\"missing_frames\":%d,\"gap_median_ms\":%.1f,\"gap_p99_ms\":%.1f,\"gap_max_ms\":%.1f,\"terminated\":%s}\n",
     connected == 0 ? "true" : "false", slot, delays.size(), missed_presses, hidden_presses, percentile(delays, 0.5), percentile(delays, 0.95), percentile(delays, 1),
     rumbled ? "true" : "false", frame_count, seconds > 0 ? static_cast<double>(frame_count - 1) / seconds : 0.0,
-    missing_frames.load(), percentile(gaps, 0.5), percentile(gaps, 0.99)
+    missing_frames.load(), percentile(gaps, 0.5), percentile(gaps, 0.99), percentile(gaps, 1), terminated ? "true" : "false"
   );
   fflush(stdout);
   if (connected == 0) {

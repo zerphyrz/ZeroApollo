@@ -132,6 +132,7 @@ foreach ($stream in $tablet.streams) {
     $round++
     Write-Host "Stream ${round}: $($stream | ConvertTo-Json -Compress)"
     Check "$round. the desktop streams to the tablet" { $stream.launched -and $stream.connected -and $stream.frames -gt 100 }
+    Check "$round. the host doesn't end the stream" { -not $stream.terminated }
     if ($hasXbox) {
         Check "$round. a PlayStation controller on the tablet works in a game without Steam" { $stream.slot -ge 0 -and $stream.presses -gt 0 }
         Check "$round. no button press is lost" { $stream.presses -gt 0 -and $stream.missed_presses -eq 0 }
@@ -165,6 +166,24 @@ Remove-NetIPAddress -IPAddress 192.168.43.77 -Confirm:$false -ErrorAction Silent
 Screenshot 'window-later.png'
 Get-Content "$Root\config\sunshine.log" | Select-String 'Warning:|Gamepad' | Select-Object -Last 25 | ForEach-Object Line
 Copy-Item "$Root\config\sunshine.log" (Join-Path $Results 'host.log') -ErrorAction SilentlyContinue
+
+Write-Host '--- Windows and the graphics driver interrupt the stream, like games do in loading screens'
+Add-Content "$Root\config\sunshine.conf" "`ntest_fault_interval = 4"
+Restart-Service ZeroApolloService
+$null = Wait-Until { (Request @('-o', 'NUL', '-w', '%{http_code}', 'https://localhost:47990/login')) -eq '200' } 90
+$null = Post '/api/login' @{ username = 'zero'; password = 'test-only' }
+$otp = Post '/api/otp' @{ passphrase = 'abcd1234'; deviceName = 'Tablet 2' }
+$tablet = & python "$PSScriptRoot\tablet.py" $ip 47989 ($otp | ConvertFrom-Json).otp abcd1234 $TabletStream
+$tablet = $tablet | ConvertFrom-Json
+foreach ($stream in $tablet.streams) {
+    Write-Host "Interrupted stream: $($stream | ConvertTo-Json -Compress)"
+    Check 'the stream survives interruptions' { $stream.connected -and -not $stream.terminated -and $stream.frames -gt 100 }
+    Check 'the picture is back within 2.5 seconds' { $stream.gap_max_ms -gt 0 -and $stream.gap_max_ms -lt 2500 }
+}
+Check 'faults were simulated' { (Get-Content "$Root\config\sunshine.log" -Raw) -match 'Simulating fault' }
+Copy-Item "$Root\config\sunshine.log" (Join-Path $Results 'faults.log')
+Copy-Item (Join-Path (Split-Path $TabletStream) 'tablet-stream.log') $Results
+(Get-Content "$Root\config\sunshine.conf") -notmatch 'test_fault_interval' | Set-Content "$Root\config\sunshine.conf"
 
 Write-Host '--- Update over the running version'
 $setup = Start-Process $Installer '/S' -PassThru -Wait

@@ -3,6 +3,7 @@
  * @brief Definitions for video.
  */
 // standard includes
+#include <array>
 #include <atomic>
 #include <bitset>
 #include <list>
@@ -41,6 +42,43 @@ extern "C" {
 using namespace std::literals;
 
 namespace video {
+
+  namespace {
+    enum class fault_e {
+      capture,  ///< Windows fails to deliver the screen
+      encoder,  ///< The encoder fails to encode a frame
+      device,  ///< The encoder fails, and can't be created again for a second
+    };
+
+    /**
+     * @brief Simulate what happens when Windows or the graphics driver interrupt a stream. Only for the streaming test.
+     * @param fault The fault that could happen here.
+     * @param ongoing Whether to report the fault for a second instead of once.
+     * @return Whether the fault happens now.
+     */
+    bool simulate_fault(fault_e fault, bool ongoing = false) {
+      if (config::video.test_fault_interval <= 0) {
+        return false;
+      }
+
+      static const auto start = std::chrono::steady_clock::now();
+      static std::array<std::atomic<std::int64_t>, 3> last_turns {};
+      const std::chrono::seconds interval {config::video.test_fault_interval};
+      const auto elapsed = std::chrono::steady_clock::now() - start;
+      const std::int64_t turn = elapsed / interval;
+      if (turn < 1 || turn % 3 != (int) fault) {
+        return false;
+      }
+      if (ongoing) {
+        return elapsed % interval < 1s;
+      }
+      if (elapsed % interval >= 1s || last_turns[(int) fault].exchange(turn) == turn) {
+        return false;
+      }
+      BOOST_LOG(info) << "Simulating fault "sv << (int) fault;
+      return true;
+    }
+  }  // namespace
 
   /**
    * @brief Check if we can allow probing for the encoders.
@@ -1292,6 +1330,7 @@ namespace video {
 
     while (capture_ctx_queue->running()) {
       bool artificial_reinit = false;
+      bool simulated_error = false;
 
       auto push_captured_image_callback = [&](std::shared_ptr<platf::img_t> &&img, bool frame_captured) -> bool {
         KITTY_WHILE_LOOP(auto capture_ctx = std::begin(capture_ctxs), capture_ctx != std::end(capture_ctxs), {
@@ -1321,10 +1360,18 @@ namespace video {
           return false;
         }
 
+        if (simulate_fault(fault_e::capture)) {
+          simulated_error = true;
+          return false;
+        }
+
         return true;
       };
 
       auto status = disp->capture(push_captured_image_callback, pull_free_image_callback, &display_cursor);
+      if (simulated_error) {
+        status = platf::capture_e::error;
+      }
 
       if (artificial_reinit && status != platf::capture_e::error) {
         status = platf::capture_e::reinit;
@@ -1502,6 +1549,10 @@ namespace video {
   }
 
   int encode(int64_t frame_nr, encode_session_t &session, safe::mail_raw_t::queue_t<packet_t> &packets, void *channel_data, std::optional<std::chrono::steady_clock::time_point> frame_timestamp) {
+    if (simulate_fault(fault_e::encoder) || simulate_fault(fault_e::device)) {
+      return -1;
+    }
+
     if (auto avcodec_session = dynamic_cast<avcodec_encode_session_t *>(&session)) {
       return encode_avcodec(frame_nr, *avcodec_session, packets, channel_data, frame_timestamp);
     } else if (auto nvenc_session = dynamic_cast<nvenc_encode_session_t *>(&session)) {
@@ -2410,7 +2461,7 @@ namespace video {
 
       auto &encoder = *chosen_encoder;
 
-      auto encode_device = make_encode_device(*display, encoder, config);
+      auto encode_device = simulate_fault(fault_e::device, true) ? nullptr : make_encode_device(*display, encoder, config);
       if (!encode_device) {
         return;
       }
