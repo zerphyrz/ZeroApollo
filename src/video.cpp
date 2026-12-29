@@ -1218,10 +1218,17 @@ namespace video {
       // Get all the monitor names now, rather than at boot, to
       // get the most up-to-date list available monitors
       refresh_displays(encoder.platform_formats->dev_type, display_names, display_p);
-      disp = platf::display(encoder.platform_formats->dev_type, display_names[display_p], capture_ctxs.front().config);
+      // The display may be changing its mode right now, which takes a moment
+      for (int attempt = 0; !disp && attempt < 10 && capture_ctx_queue->running(); ++attempt) {
+        if (attempt > 0) {
+          refresh_displays(encoder.platform_formats->dev_type, display_names, display_p);
+        }
+        reset_display(disp, encoder.platform_formats->dev_type, display_names[display_p], capture_ctxs.front().config);
+      }
       if (disp) {
         proc::proc.display_name = display_names[display_p];
       } else {
+        BOOST_LOG(error) << "Couldn't capture any display"sv;
         return;
       }
     }
@@ -1328,6 +1335,8 @@ namespace video {
     // Capture takes place on this thread
     platf::adjust_thread_priority(platf::thread_priority_e::critical);
 
+    std::optional<std::chrono::steady_clock::time_point> last_capture_error;
+
     while (capture_ctx_queue->running()) {
       bool artificial_reinit = false;
       bool simulated_error = false;
@@ -1377,6 +1386,18 @@ namespace video {
         status = platf::capture_e::reinit;
 
         artificial_reinit = false;
+      }
+
+      if (status == platf::capture_e::error) {
+        // Games cause this when they switch scenes: the graphics driver resets or Windows takes the screen away.
+        // Start over with a new device instead of ending the stream of every client.
+        BOOST_LOG(warning) << "Screen capture was interrupted, starting it again"sv;
+        const auto now = std::chrono::steady_clock::now();
+        if (last_capture_error && now - *last_capture_error < 2s) {
+          std::this_thread::sleep_for(200ms);
+        }
+        last_capture_error = now;
+        status = platf::capture_e::reinit;
       }
 
       switch (status) {
@@ -1549,7 +1570,8 @@ namespace video {
   }
 
   int encode(int64_t frame_nr, encode_session_t &session, safe::mail_raw_t::queue_t<packet_t> &packets, void *channel_data, std::optional<std::chrono::steady_clock::time_point> frame_timestamp) {
-    if (simulate_fault(fault_e::encoder) || simulate_fault(fault_e::device)) {
+    // Without channel data this only probes the encoder
+    if (channel_data && (simulate_fault(fault_e::encoder) || simulate_fault(fault_e::device))) {
       return -1;
     }
 
@@ -2442,6 +2464,22 @@ namespace video {
     // Encoding takes place on this thread
     platf::adjust_thread_priority(platf::thread_priority_e::critical);
 
+    // A busy or resetting graphics driver can refuse to encode for a moment, for example while a game loads.
+    // Only give up when that doesn't end. The display must not be held while waiting, or capture can't restart.
+    std::optional<std::chrono::steady_clock::time_point> failing_since;
+    auto wait_to_retry = [&]() {
+      const auto now = std::chrono::steady_clock::now();
+      if (!failing_since) {
+        BOOST_LOG(warning) << "Video encoding was interrupted, starting it again"sv;
+        failing_since = now;
+      } else if (now - *failing_since > 15s) {
+        BOOST_LOG(error) << "Video encoding didn't recover, ending the stream"sv;
+        return false;
+      }
+      std::this_thread::sleep_for(50ms);
+      return true;
+    };
+
     while (!shutdown_event->peek() && images->running()) {
       // Wait for the main capture event when the display is being reinitialized
       if (ref->reinit_event.peek()) {
@@ -2452,18 +2490,22 @@ namespace video {
       std::shared_ptr<platf::display_t> display;
       {
         auto lg = ref->display_wp.lock();
-        if (ref->display_wp->expired()) {
-          continue;
-        }
-
         display = ref->display_wp->lock();
+      }
+      if (!display) {
+        std::this_thread::sleep_for(5ms);
+        continue;
       }
 
       auto &encoder = *chosen_encoder;
 
       auto encode_device = simulate_fault(fault_e::device, true) ? nullptr : make_encode_device(*display, encoder, config);
       if (!encode_device) {
-        return;
+        display.reset();
+        if (!wait_to_retry()) {
+          return;
+        }
+        continue;
       }
 
       // absolute mouse coordinates require that the dimensions of the screen are known
@@ -2480,6 +2522,7 @@ namespace video {
       }
       hdr_event->raise(std::move(hdr_info));
 
+      const auto first_frame_nr = frame_nr;
       encode_run(
         frame_nr,
         mail,
@@ -2491,6 +2534,14 @@ namespace video {
         *ref->encoder_p,
         channel_data
       );
+      display.reset();
+
+      if (frame_nr - first_frame_nr > 10) {
+        failing_since.reset();
+      }
+      if (!shutdown_event->peek() && images->running() && !ref->reinit_event.peek() && !wait_to_retry()) {
+        return;
+      }
     }
   }
 

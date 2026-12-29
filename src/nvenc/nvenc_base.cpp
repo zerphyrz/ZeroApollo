@@ -533,7 +533,8 @@ namespace nvenc {
     lock_bitstream.outputBitstream = output_bitstream;
     lock_bitstream.doNotWait = async_event_handle ? 1 : 0;
 
-    if (async_event_handle && !wait_for_async_event(100)) {
+    // A game that loads or fades can keep the GPU busy for longer than usual. Waiting is less visible than a new encoder.
+    if (async_event_handle && !wait_for_async_event(500)) {
       BOOST_LOG(error) << "NvEnc: frame " << frame_index << " encode wait timeout";
       return {};
     }

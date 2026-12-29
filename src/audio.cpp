@@ -243,7 +243,16 @@ namespace audio {
 
           continue;
         default:
-          return;
+          // Keep trying instead of leaving the rest of the stream without sound
+          BOOST_LOG(warning) << "Audio capture was interrupted, starting it again"sv;
+          mic.reset();
+          while (!mic && !shutdown_event->view(200ms)) {
+            mic = control->microphone(stream.mapping, stream.channelCount, stream.sampleRate, frame_size);
+          }
+          if (!mic) {
+            return;
+          }
+          continue;
       }
 
       samples->raise(std::move(sample_buffer));
